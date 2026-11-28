@@ -1,6 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module.js';
+import { AiModule } from './ai/ai.module.js';
 import { AssessmentsModule } from './assessments/assessments.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { CoursesModule } from './courses/courses.module.js';
@@ -14,6 +15,7 @@ import { AuthGuard } from './identity/auth.guard.js';
 import { IdentityModule } from './identity/identity.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { LearningModule } from './learning/learning.module.js';
+import { MentorModule } from './mentor/mentor.module.js';
 import { OpenApiController } from './openapi/openapi.controller.js';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
@@ -40,6 +42,8 @@ export class AppModule {
         CoursesModule,
         LearningModule,
         AssessmentsModule,
+        AiModule,
+        MentorModule,
       ],
       controllers: config.NODE_ENV === 'production' ? [] : [OpenApiController],
       // Guards run in this order: CSRF, then authentication/roles, then rate limits

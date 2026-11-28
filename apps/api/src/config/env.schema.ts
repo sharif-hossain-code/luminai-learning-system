@@ -52,6 +52,21 @@ export const envSchema = z
     // --- Background jobs ---
     /** queue: hand work to the BullMQ worker. inline: run it in-process (tests only). */
     JOBS_MODE: z.enum(['queue', 'inline']).default('queue'),
+
+    // --- AI (ADR-007) ---
+    /** mock: the built-in deterministic provider (development and tests only). */
+    AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
+    /** The provider's API key. Never logged. */
+    AI_API_KEY: z.string().optional(),
+    /** Model for mentor replies and writing feedback; the adapter has a default. */
+    AI_MODEL: z.string().min(1).max(100).optional(),
+    /** How much effort the model spends per reply (cost and latency against depth). */
+    AI_EFFORT: z.enum(['low', 'medium', 'high']).default('medium'),
+    /** Learner mentor messages allowed in a rolling 24 hours. */
+    MENTOR_DAILY_MESSAGE_LIMIT: z.coerce.number().int().min(1).max(10_000).default(50),
+    MENTOR_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(8_192).default(1_024),
+    /** A reply that takes longer than this is stopped and marked failed. */
+    MENTOR_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(60_000),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {
@@ -69,6 +84,20 @@ export const envSchema = z
         code: 'custom',
         path: ['EMAIL_TRANSPORT'],
         message: 'memory email and inline jobs are for tests only',
+      });
+    }
+    if (env.AI_PROVIDER !== 'mock' && !env.AI_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_API_KEY'],
+        message: `is required when AI_PROVIDER=${env.AI_PROVIDER}`,
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.AI_PROVIDER === 'mock') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_PROVIDER'],
+        message: 'the mock provider is for development and tests only',
       });
     }
     if (env.NODE_ENV === 'production' && !env.WEB_URL.startsWith('https://')) {

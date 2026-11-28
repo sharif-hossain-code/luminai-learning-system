@@ -17,6 +17,7 @@
     "seed:demo": "node --env-file-if-exists=../../.env --enable-source-maps dist/scripts/seed-demo-courses.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.7.0",
     "@fastify/cookie": "11.1.5",
     "@fastify/helmet": "13.2.0",
     "@luminai/contracts": "workspace:*",

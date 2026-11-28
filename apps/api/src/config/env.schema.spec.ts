@@ -77,6 +77,14 @@ describe('loadConfig identity and email settings', () => {
     ).toThrow(/tests only/);
   });
 
+  it('needs an API key for a real AI provider and refuses the mock in production', () => {
+    expect(() => loadConfig({ ...validEnv, AI_PROVIDER: 'anthropic' })).toThrow(/AI_API_KEY is required/);
+    expect(loadConfig({ ...validEnv, AI_PROVIDER: 'anthropic', AI_API_KEY: 'k' }).AI_EFFORT).toBe('medium');
+    expect(() =>
+      loadConfig({ ...validEnv, NODE_ENV: 'production', WEB_URL: 'https://app.example', AI_PROVIDER: 'mock' }),
+    ).toThrow(/AI_PROVIDER the mock provider is for development and tests only/);
+  });
+
   it('parses boolean flags', () => {
     expect(loadConfig({ ...validEnv, RATE_LIMIT_ENABLED: 'false' }).RATE_LIMIT_ENABLED).toBe(false);
     expect(loadConfig(validEnv).RATE_LIMIT_ENABLED).toBe(true);

@@ -64,6 +64,19 @@ import {
   myEnrollmentsQuerySchema,
   updateLessonProgressRequestSchema,
 } from './learning.js';
+import {
+  conversationSchema,
+  conversationsQuerySchema,
+  createConversationRequestSchema,
+  mentorProfileSchema,
+  mentorStreamEventSchema,
+  mentorUsageSchema,
+  messagePageSchema,
+  messagesQuerySchema,
+  sendMessageRequestSchema,
+  updateConversationRequestSchema,
+  updateMentorProfileRequestSchema,
+} from './mentor.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** `editor` means content editors and administrators (ownership is checked per course). */
@@ -80,7 +93,7 @@ export interface ApiRoute {
   body?: z.ZodType;
   query?: z.ZodObject;
   /** Success status and body; omit the schema for an empty (204) response. */
-  success: { status: number; schema?: z.ZodType };
+  success: { status: number; schema?: z.ZodType; contentType?: 'text/event-stream' };
   errors?: number[];
 }
 
@@ -483,6 +496,126 @@ export const API_ROUTES: ApiRoute[] = [
     success: { status: 200, schema: dataEnvelope(attemptSchema) },
     errors: [401, 404, 409, 422, 429],
   },
+  // ---------- AI mentor ----------
+  {
+    method: 'GET',
+    path: '/mentor/profile',
+    operationId: 'mentorProfile',
+    summary: "The learner's own mentor configuration (created with defaults on first read)",
+    tag: 'Mentor',
+    auth: 'session',
+    success: { status: 200, schema: dataEnvelope(mentorProfileSchema) },
+    errors: [401],
+  },
+  {
+    method: 'PATCH',
+    path: '/mentor/profile',
+    operationId: 'updateMentorProfile',
+    summary: 'Change safe mentor preferences: display name and teaching style',
+    tag: 'Mentor',
+    auth: 'session',
+    body: updateMentorProfileRequestSchema,
+    success: { status: 200, schema: dataEnvelope(mentorProfileSchema) },
+    errors: [401, 422],
+  },
+  {
+    method: 'GET',
+    path: '/mentor/usage',
+    operationId: 'mentorUsage',
+    summary: 'Mentor messages used and left in the rolling 24 hours',
+    tag: 'Mentor',
+    auth: 'session',
+    success: { status: 200, schema: dataEnvelope(mentorUsageSchema) },
+    errors: [401],
+  },
+  {
+    method: 'POST',
+    path: '/mentor/conversations',
+    operationId: 'createConversation',
+    summary: 'Start a conversation, optionally about a course or lesson the learner can open',
+    tag: 'Mentor',
+    auth: 'session',
+    body: createConversationRequestSchema,
+    success: { status: 201, schema: dataEnvelope(conversationSchema) },
+    errors: [401, 403, 404, 422, 429],
+  },
+  {
+    method: 'GET',
+    path: '/mentor/conversations',
+    operationId: 'listConversations',
+    summary: "The learner's own conversations, most recent first",
+    tag: 'Mentor',
+    auth: 'session',
+    query: conversationsQuerySchema,
+    success: { status: 200, schema: dataEnvelope(z.array(conversationSchema)) },
+    errors: [401, 422],
+  },
+  {
+    method: 'DELETE',
+    path: '/mentor/conversations',
+    operationId: 'deleteAllConversations',
+    summary: "Delete all of the learner's conversations and their messages",
+    tag: 'Mentor',
+    auth: 'session',
+    success: { status: 204 },
+    errors: [401],
+  },
+  {
+    method: 'GET',
+    path: '/mentor/conversations/{conversationId}',
+    operationId: 'conversation',
+    summary: 'One of the learner\'s own conversations (404 for anyone else\'s)',
+    tag: 'Mentor',
+    auth: 'session',
+    success: { status: 200, schema: dataEnvelope(conversationSchema) },
+    errors: [401, 404],
+  },
+  {
+    method: 'PATCH',
+    path: '/mentor/conversations/{conversationId}',
+    operationId: 'renameConversation',
+    summary: 'Rename a conversation',
+    tag: 'Mentor',
+    auth: 'session',
+    body: updateConversationRequestSchema,
+    success: { status: 200, schema: dataEnvelope(conversationSchema) },
+    errors: [401, 404, 422],
+  },
+  {
+    method: 'DELETE',
+    path: '/mentor/conversations/{conversationId}',
+    operationId: 'deleteConversation',
+    summary: 'Delete a conversation and all its messages',
+    tag: 'Mentor',
+    auth: 'session',
+    success: { status: 204 },
+    errors: [401, 404],
+  },
+  {
+    method: 'GET',
+    path: '/mentor/conversations/{conversationId}/messages',
+    operationId: 'conversationMessages',
+    summary: 'Messages, newest page first, returned oldest to newest within the page',
+    tag: 'Mentor',
+    auth: 'session',
+    query: messagesQuerySchema,
+    success: { status: 200, schema: dataEnvelope(messagePageSchema) },
+    errors: [401, 404, 422],
+  },
+  {
+    method: 'POST',
+    path: '/mentor/conversations/{conversationId}/messages',
+    operationId: 'sendMentorMessage',
+    summary:
+      'Send a message and stream the reply as Server-Sent Events (message.started, message.delta, ' +
+      'message.completed or message.failed, usage.updated). Resending the same requestId never ' +
+      'duplicates the message: a finished reply is replayed, a failed one is generated again.',
+    tag: 'Mentor',
+    auth: 'session',
+    body: sendMessageRequestSchema,
+    success: { status: 200, schema: mentorStreamEventSchema, contentType: 'text/event-stream' },
+    errors: [401, 403, 404, 409, 422, 429],
+  },
   // ---------- Content authoring ----------
   {
     method: 'GET',
@@ -872,7 +1005,11 @@ export function buildOpenApiDocument(): Record<string, unknown> {
       [route.success.status]: route.success.schema
         ? {
             description: 'Success',
-            content: { 'application/json': { schema: toSchema(route.success.schema, 'output') } },
+            content: {
+              [route.success.contentType ?? 'application/json']: {
+                schema: toSchema(route.success.schema, 'output'),
+              },
+            },
           }
         : { description: 'Success (no content)' },
     };

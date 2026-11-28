@@ -73,6 +73,9 @@ model User {
   enrollments             Enrollment[]
   lessonProgress          LessonProgress[]
   assessmentAttempts      AssessmentAttempt[]
+  mentor                  AiMentor?
+  aiConversations         AiConversation[]
+  aiUsageEvents           AiUsageEvent[]
 
   @@index([roleId])
   @@map("users")
@@ -281,15 +284,16 @@ model Course {
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  category         Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  owner            User            @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  updatedBy        User?           @relation("CourseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  publishedVersion CourseVersion?  @relation("PublishedVersion", fields: [publishedVersionId], references: [id], onDelete: Restrict)
-  versions         CourseVersion[] @relation("CourseVersions")
+  category         Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  owner            User             @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  updatedBy        User?            @relation("CourseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  publishedVersion CourseVersion?   @relation("PublishedVersion", fields: [publishedVersionId], references: [id], onDelete: Restrict)
+  versions         CourseVersion[]  @relation("CourseVersions")
   modules          Module[]
   enrollments      Enrollment[]
   /// Quizzes in the working copy: module quizzes and course-level (final) assessments.
   assessments      Assessment[]
+  aiConversations  AiConversation[]
 
   @@index([status])
   @@index([ownerId, updatedAt])
@@ -631,4 +635,143 @@ model AttemptAnswer {
 
   @@unique([attemptId, questionId])
   @@map("attempt_answers")
+}
+
+// ---------- AI mentor (Phase 6) ----------
+
+enum MentorLearningStyle {
+  BALANCED
+  STEP_BY_STEP
+  EXAMPLES_FIRST
+  BRIEF
+
+  @@map("mentor_learning_style")
+}
+
+enum AiConversationContext {
+  /// No course: general learning help.
+  GENERAL
+  /// A course the learner is enrolled in (outline as context).
+  COURSE
+  /// One lesson the learner can open (its text as context).
+  LESSON
+
+  @@map("ai_conversation_context")
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+
+  @@map("ai_message_role")
+}
+
+enum AiMessageStatus {
+  /// Assistant reply still being generated.
+  STREAMING
+  COMPLETED
+  /// The provider failed or timed out. Partial text, if any, is kept but never shown as complete.
+  FAILED
+  /// The learner stopped the reply or disconnected.
+  CANCELLED
+
+  @@map("ai_message_status")
+}
+
+enum AiUsageKind {
+  MENTOR_MESSAGE
+  WRITING_FEEDBACK
+
+  @@map("ai_usage_kind")
+}
+
+/// One mentor configuration per learner (not a separate model per learner).
+model AiMentor {
+  id            String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String              @unique @map("user_id") @db.Uuid
+  displayName   String              @default("Mentor") @map("display_name")
+  learningStyle MentorLearningStyle @default(BALANCED) @map("learning_style")
+  /// Reserved for further safe, validated-in-code preferences.
+  settings      Json                @default("{}")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ai_mentors")
+}
+
+/// A private mentor conversation. Only its owner can read it; deleting it deletes its messages.
+model AiConversation {
+  id            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String                @map("user_id") @db.Uuid
+  title         String
+  contextType   AiConversationContext @default(GENERAL) @map("context_type")
+  courseId      String?               @map("course_id") @db.Uuid
+  /// A lesson inside the course's published snapshot (no foreign key, like lesson progress).
+  lessonId      String?               @map("lesson_id") @db.Uuid
+  /// The lesson's title when the conversation started (for lists, without loading the course).
+  lessonTitle   String?               @map("lesson_title")
+  /// Bumped on every message, for "most recent first".
+  lastMessageAt DateTime              @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course?     @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  messages AiMessage[]
+
+  @@index([userId, lastMessageAt])
+  @@index([userId, lessonId])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId  String          @map("conversation_id") @db.Uuid
+  role            AiMessageRole
+  content         String
+  status          AiMessageStatus @default(COMPLETED)
+  /// Client-generated id of the request that sent a learner message, so retries never duplicate it.
+  clientRequestId String?         @map("client_request_id") @db.Uuid
+  /// For assistant replies: the learner message being answered.
+  replyToId       String?         @map("reply_to_id") @db.Uuid
+  provider        String?
+  model           String?
+  inputTokens     Int?            @map("input_tokens")
+  outputTokens    Int?            @map("output_tokens")
+  latencyMs       Int?            @map("latency_ms")
+  /// Safe error code for failed replies (never the provider's payload).
+  errorCode       String?         @map("error_code")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt     DateTime?       @map("completed_at") @db.Timestamptz(3)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  replyTo      AiMessage?     @relation("AiMessageReply", fields: [replyToId], references: [id], onDelete: Cascade)
+  replies      AiMessage[]    @relation("AiMessageReply")
+
+  @@unique([conversationId, clientRequestId])
+  @@index([conversationId, createdAt])
+  @@map("ai_messages")
+}
+
+/// Usage ledger for quotas and cost reporting. Holds no message content and is kept
+/// when conversations are deleted, so deleting cannot reset a quota.
+model AiUsageEvent {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  kind         AiUsageKind
+  provider     String
+  model        String?
+  /// STREAMING while in flight, then COMPLETED, FAILED or CANCELLED. Failed requests don't count towards quotas.
+  status       AiMessageStatus @default(STREAMING)
+  inputTokens  Int?            @map("input_tokens")
+  outputTokens Int?            @map("output_tokens")
+  latencyMs    Int?            @map("latency_ms")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, createdAt])
+  @@map("ai_usage_events")
 }

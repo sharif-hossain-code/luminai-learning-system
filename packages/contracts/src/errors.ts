@@ -39,6 +39,11 @@ export const ErrorCode = {
   ATTEMPT_LIMIT_REACHED: 'ATTEMPT_LIMIT_REACHED',
   /** The attempt was already submitted; its answers can't change. */
   ATTEMPT_SUBMITTED: 'ATTEMPT_SUBMITTED',
+  // Mentor-specific codes.
+  /** The learner has used their mentor messages for the rolling 24 hours (429, with Retry-After). */
+  MENTOR_QUOTA_EXCEEDED: 'MENTOR_QUOTA_EXCEEDED',
+  /** A reply is already being written in this conversation. */
+  MESSAGE_IN_PROGRESS: 'MESSAGE_IN_PROGRESS',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
