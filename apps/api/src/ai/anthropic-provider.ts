@@ -44,7 +44,9 @@ export class AnthropicProvider implements AiProvider {
           messages: input.messages,
           output_config: {
             effort: input.effort ?? this.effort,
-            ...(input.jsonSchema ? { format: { type: 'json_schema', schema: input.jsonSchema.schema } } : {}),
+            ...(input.jsonSchema
+              ? { format: { type: 'json_schema', schema: input.jsonSchema.schema } }
+              : {}),
           },
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
@@ -108,7 +110,10 @@ export function toProviderError(error: unknown, signal?: AbortSignal): AiProvide
     return new AiProviderError('unavailable', 'anthropic: request rejected (400)');
   }
   if (error instanceof Anthropic.APIError) {
-    return new AiProviderError('unavailable', `anthropic: API error (${error.status ?? 'network'})`);
+    return new AiProviderError(
+      'unavailable',
+      `anthropic: API error (${error.status ?? 'network'})`,
+    );
   }
   return new AiProviderError('unavailable', 'anthropic: unexpected error');
 }
@@ -118,5 +123,9 @@ export function createAnthropicProvider(config: AppConfig): AnthropicProvider {
     throw new AiProviderError('configuration', 'AI_API_KEY is required for AI_PROVIDER=anthropic');
   }
   const client = new Anthropic({ apiKey: config.AI_API_KEY });
-  return new AnthropicProvider(client, config.AI_MODEL ?? ANTHROPIC_DEFAULT_MODEL, config.AI_EFFORT);
+  return new AnthropicProvider(
+    client,
+    config.AI_MODEL ?? ANTHROPIC_DEFAULT_MODEL,
+    config.AI_EFFORT,
+  );
 }

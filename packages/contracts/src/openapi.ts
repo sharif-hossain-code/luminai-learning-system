@@ -564,7 +564,7 @@ export const API_ROUTES: ApiRoute[] = [
     method: 'GET',
     path: '/mentor/conversations/{conversationId}',
     operationId: 'conversation',
-    summary: 'One of the learner\'s own conversations (404 for anyone else\'s)',
+    summary: "One of the learner's own conversations (404 for anyone else's)",
     tag: 'Mentor',
     auth: 'session',
     success: { status: 200, schema: dataEnvelope(conversationSchema) },

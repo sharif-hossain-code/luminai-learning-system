@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   ErrorCode,
+  CONVERSATION_TITLE_MAX,
   type Conversation,
   type ConversationsQuery,
   type CreateConversationRequest,
@@ -10,7 +11,12 @@ import {
   type MessagesQuery,
   type UpdateMentorProfileRequest,
 } from '@luminai/contracts';
-import { AiConversationContext, AiMessageStatus, AiUsageKind, type Prisma } from '@luminai/database';
+import {
+  AiConversationContext,
+  AiMessageStatus,
+  AiUsageKind,
+  type Prisma,
+} from '@luminai/database';
 import { AppError } from '../common/app-error.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
@@ -100,7 +106,10 @@ export class MentorService {
     const row = await this.db.aiConversation.create({
       data: {
         userId,
-        title: body.title ?? DEFAULT_TITLE,
+        // A lesson conversation is named after the lesson; others take their first message.
+        title:
+          body.title ??
+          (lessonTitle ? lessonTitle.slice(0, CONVERSATION_TITLE_MAX) : DEFAULT_TITLE),
         contextType,
         courseId,
         lessonId,
@@ -147,7 +156,9 @@ export class MentorService {
 
   async remove(userId: string, conversationId: string): Promise<void> {
     // Messages cascade. Usage events stay (they hold no content), so deleting can't reset a quota.
-    const { count } = await this.db.aiConversation.deleteMany({ where: { id: conversationId, userId } });
+    const { count } = await this.db.aiConversation.deleteMany({
+      where: { id: conversationId, userId },
+    });
     if (!count) throw conversationNotFound();
   }
 
@@ -155,13 +166,20 @@ export class MentorService {
     await this.db.aiConversation.deleteMany({ where: { userId } });
   }
 
-  async messages(userId: string, conversationId: string, query: MessagesQuery): Promise<MessagePage> {
+  async messages(
+    userId: string,
+    conversationId: string,
+    query: MessagesQuery,
+  ): Promise<MessagePage> {
     await this.owned(userId, conversationId);
     const cursor = query.before ? decodeCursor(query.before) : null;
     if (query.before && !cursor) {
-      throw new AppError(ErrorCode.VALIDATION_FAILED, HttpStatus.UNPROCESSABLE_ENTITY, 'Invalid cursor.', [
-        { field: 'before', message: 'Invalid cursor.' },
-      ]);
+      throw new AppError(
+        ErrorCode.VALIDATION_FAILED,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Invalid cursor.',
+        [{ field: 'before', message: 'Invalid cursor.' }],
+      );
     }
     const rows = await this.db.aiMessage.findMany({
       where: {
@@ -203,7 +221,11 @@ export async function usageFrom(
   };
   const [used, oldest] = await Promise.all([
     db.aiUsageEvent.count({ where }),
-    db.aiUsageEvent.findFirst({ where, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+    db.aiUsageEvent.findFirst({
+      where,
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true },
+    }),
   ]);
   return {
     limit,

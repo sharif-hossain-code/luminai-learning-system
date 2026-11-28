@@ -38,11 +38,14 @@ export function PlayerFrame({
   place,
   currentId,
   children,
+  aside,
 }: {
   course: LearnerCourse;
   place: string | null;
   currentId: string;
   children: ReactNode;
+  /** The mentor panel: beside the lesson on large screens, below it on small ones. */
+  aside?: ReactNode;
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -57,6 +60,11 @@ export function PlayerFrame({
         <main id="main-content" className="flex min-w-0 flex-1 justify-center">
           <div className="flex w-full max-w-[880px] flex-col">{children}</div>
         </main>
+        {aside ? (
+          <div className="w-full lg:sticky lg:top-6 lg:w-[340px] lg:shrink-0 xl:w-[360px]">
+            {aside}
+          </div>
+        ) : null}
       </div>
     </div>
   );

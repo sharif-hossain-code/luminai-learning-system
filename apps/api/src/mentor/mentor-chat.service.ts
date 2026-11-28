@@ -20,7 +20,13 @@ import type { AppConfig } from '../config/env.schema.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { LearningService } from '../learning/learning.service.js';
 import { MentorService, QUOTA_WINDOW_MS, usageFrom } from './mentor.service.js';
-import { DEFAULT_TITLE, titleFrom, toMessage, type ConversationRow, type MessageRow } from './mentor-views.js';
+import {
+  DEFAULT_TITLE,
+  titleFrom,
+  toMessage,
+  type ConversationRow,
+  type MessageRow,
+} from './mentor-views.js';
 import {
   boundHistory,
   buildSystemPrompt,
@@ -171,8 +177,13 @@ export class MentorChatService {
 
         const usage = await usageFrom(tx, userId, limit, now);
         if (usage.remaining <= 0) {
-          const resetsAt = usage.resetsAt ? new Date(usage.resetsAt).getTime() : now.getTime() + QUOTA_WINDOW_MS;
-          throw new MentorQuotaError(Math.max(Math.ceil((resetsAt - now.getTime()) / 1000), 1), limit);
+          const resetsAt = usage.resetsAt
+            ? new Date(usage.resetsAt).getTime()
+            : now.getTime() + QUOTA_WINDOW_MS;
+          throw new MentorQuotaError(
+            Math.max(Math.ceil((resetsAt - now.getTime()) / 1000), 1),
+            limit,
+          );
         }
 
         userMessage ??= await tx.aiMessage.create({
@@ -304,7 +315,13 @@ export class MentorChatService {
       const row = await this.finish(
         turn,
         cancelled ? AiMessageStatus.CANCELLED : AiMessageStatus.FAILED,
-        { content: text, inputTokens, outputTokens, latencyMs: Date.now() - started, errorCode: code },
+        {
+          content: text,
+          inputTokens,
+          outputTokens,
+          latencyMs: Date.now() - started,
+          errorCode: code,
+        },
       );
       if (cancelled) return; // The client has gone; nobody is listening.
       yield {
@@ -359,7 +376,11 @@ export class MentorChatService {
         status: AiMessageStatus.STREAMING,
         createdAt: { lt: new Date(now.getTime() - this.staleAfterMs) },
       },
-      data: { status: AiMessageStatus.FAILED, errorCode: MentorErrorCode.AI_TIMEOUT, completedAt: now },
+      data: {
+        status: AiMessageStatus.FAILED,
+        errorCode: MentorErrorCode.AI_TIMEOUT,
+        completedAt: now,
+      },
     });
   }
 
@@ -369,7 +390,10 @@ export class MentorChatService {
       return { type: 'LESSON', lesson: await this.learning.lesson(userId, conversation.lessonId) };
     }
     if (conversation.contextType === AiConversationContext.COURSE) {
-      return { type: 'COURSE', course: await this.learning.learnerCourse(userId, conversation.courseId) };
+      return {
+        type: 'COURSE',
+        course: await this.learning.learnerCourse(userId, conversation.courseId),
+      };
     }
     return { type: 'GENERAL' };
   }
@@ -420,4 +444,3 @@ export class MentorChatService {
     );
   }
 }
-

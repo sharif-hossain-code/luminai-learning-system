@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 const TABS = [
   { href: '/settings', label: 'Profile' },
   { href: '/settings/security', label: 'Security' },
+  { href: '/settings/mentor', label: 'Mentor' },
 ];
 
 export function SettingsTabs() {

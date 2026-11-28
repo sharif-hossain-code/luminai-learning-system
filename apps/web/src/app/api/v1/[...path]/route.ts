@@ -36,6 +36,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   }
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  // Mentor replies stream for up to the API's own time limit; the browser's
+  // disconnect (Stop generating, closing the tab) is passed on so the API stops too.
+  const streaming = request.headers.get('accept') === 'text/event-stream';
   let upstream: Response;
   try {
     upstream = await fetch(target, {
@@ -44,7 +47,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       redirect: 'manual',
       cache: 'no-store',
       ...(hasBody ? { body: await request.arrayBuffer() } : {}),
-      signal: AbortSignal.timeout(15_000),
+      signal: streaming
+        ? AbortSignal.any([request.signal, AbortSignal.timeout(5 * 60_000)])
+        : AbortSignal.timeout(30_000),
     });
   } catch {
     return Response.json(
@@ -67,6 +72,12 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   }
   for (const cookie of upstream.headers.getSetCookie())
     responseHeaders.append('set-cookie', cookie);
+
+  if (upstream.headers.get('content-type')?.startsWith('text/event-stream')) {
+    responseHeaders.set('cache-control', 'no-cache, no-transform');
+    responseHeaders.set('x-accel-buffering', 'no');
+    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  }
 
   const body =
     upstream.status === 204 || upstream.status === 304 ? null : await upstream.arrayBuffer();

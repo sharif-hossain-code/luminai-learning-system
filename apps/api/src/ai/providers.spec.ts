@@ -2,7 +2,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { AiWritingFeedbackProvider } from '../assessments/ai-writing-feedback.js';
 import { boundFeedback } from '../assessments/writing-feedback.js';
-import { AiProviderError, completeChat, type AiProvider, type ChatChunk, type ChatInput } from './ai-provider.js';
+import {
+  AiProviderError,
+  completeChat,
+  type AiProvider,
+  type ChatChunk,
+  type ChatInput,
+} from './ai-provider.js';
 import { toProviderError } from './anthropic-provider.js';
 import { MockAiProvider } from './mock-ai-provider.js';
 
@@ -14,7 +20,11 @@ const input = (content: string): ChatInput => ({
 
 describe('MockAiProvider', () => {
   it('streams a practice reply with usage', async () => {
-    const result = await completeChat(new MockAiProvider(0), input('Help'), new AbortController().signal);
+    const result = await completeChat(
+      new MockAiProvider(0),
+      input('Help'),
+      new AbortController().signal,
+    );
     expect(result.text).toContain('no AI provider is connected');
     expect(result.text).toContain('Openings');
     expect(result.outputTokens).toBeGreaterThan(0);
@@ -22,7 +32,9 @@ describe('MockAiProvider', () => {
 
   it('follows test directives and stops when aborted', async () => {
     const mock = new MockAiProvider(0);
-    await expect(completeChat(mock, input('[[mock:fail]]'), new AbortController().signal)).rejects.toMatchObject({
+    await expect(
+      completeChat(mock, input('[[mock:fail]]'), new AbortController().signal),
+    ).rejects.toMatchObject({
       kind: 'unavailable',
     });
     const controller = new AbortController();
@@ -42,10 +54,14 @@ describe('MockAiProvider', () => {
 describe('toProviderError', () => {
   const headers = new Headers();
   it('maps SDK errors to safe kinds without the provider message', () => {
-    const limited = toProviderError(new Anthropic.RateLimitError(429, { secret: 'payload' }, 'raw provider text', headers));
+    const limited = toProviderError(
+      new Anthropic.RateLimitError(429, { secret: 'payload' }, 'raw provider text', headers),
+    );
     expect(limited).toMatchObject({ kind: 'rate_limited' });
     expect(limited.message).not.toContain('raw provider text');
-    expect(toProviderError(new Anthropic.AuthenticationError(401, {}, 'bad key sk-123', headers))).toMatchObject({
+    expect(
+      toProviderError(new Anthropic.AuthenticationError(401, {}, 'bad key sk-123', headers)),
+    ).toMatchObject({
       kind: 'configuration',
     });
     expect(toProviderError(new Anthropic.APIUserAbortError())).toMatchObject({ kind: 'cancelled' });
@@ -108,7 +124,10 @@ describe('AiWritingFeedbackProvider', () => {
 
   it('treats unparseable output as empty (then "unavailable")', async () => {
     const provider = new AiWritingFeedbackProvider(new FixedProvider('not json'));
-    const raw = await provider.evaluate({ prompt: 'p', rubric, answer: 'a' }, new AbortController().signal);
+    const raw = await provider.evaluate(
+      { prompt: 'p', rubric, answer: 'a' },
+      new AbortController().signal,
+    );
     expect(boundFeedback(raw, rubric, 'fixed', new Date()).status).toBe('UNAVAILABLE');
   });
 });

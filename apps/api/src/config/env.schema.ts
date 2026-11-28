@@ -57,9 +57,12 @@ export const envSchema = z
     /** mock: the built-in deterministic provider (development and tests only). */
     AI_PROVIDER: z.enum(['mock', 'anthropic']).default('mock'),
     /** The provider's API key. Never logged. */
-    AI_API_KEY: z.string().optional(),
+    AI_API_KEY: z.preprocess((value) => (value === '' ? undefined : value), z.string().optional()),
     /** Model for mentor replies and writing feedback; the adapter has a default. */
-    AI_MODEL: z.string().min(1).max(100).optional(),
+    AI_MODEL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().max(100).optional(),
+    ),
     /** How much effort the model spends per reply (cost and latency against depth). */
     AI_EFFORT: z.enum(['low', 'medium', 'high']).default('medium'),
     /** Learner mentor messages allowed in a rolling 24 hours. */

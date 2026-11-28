@@ -61,7 +61,10 @@ export function blockText(block: ContentBlock): string {
       return richTextToPlain(block.content);
     case 'list':
       return block.items
-        .map((item, index) => `${block.style === 'numbered' ? `${index + 1}.` : '-'} ${richTextToPlain(item)}`)
+        .map(
+          (item, index) =>
+            `${block.style === 'numbered' ? `${index + 1}.` : '-'} ${richTextToPlain(item)}`,
+        )
         .join('\n');
     case 'callout':
       return `${block.title ? `${block.title}: ` : ''}${richTextToPlain(block.content)}`;
@@ -160,7 +163,8 @@ export function boundHistory(turns: ChatTurn[]): ChatTurn[] {
   for (let index = turns.length - 1; index >= 0; index -= 1) {
     const turn = turns[index]!;
     if (!turn.content.trim()) continue;
-    if (kept.length >= LIMITS.historyTurns || chars + turn.content.length > LIMITS.historyChars) break;
+    if (kept.length >= LIMITS.historyTurns || chars + turn.content.length > LIMITS.historyChars)
+      break;
     kept.unshift(turn);
     chars += turn.content.length;
   }

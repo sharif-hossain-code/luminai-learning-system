@@ -32,8 +32,7 @@ const plainText = (max: number) =>
     )
     .pipe(z.string().min(1, 'Enter some text.').max(max, `Use at most ${max} characters.`));
 
-const singleLine = (max: number) =>
-  plainText(max).transform((value) => value.replace(/\s+/g, ' '));
+const singleLine = (max: number) => plainText(max).transform((value) => value.replace(/\s+/g, ' '));
 
 export const mentorProfileSchema = z.object({
   displayName: z.string(),

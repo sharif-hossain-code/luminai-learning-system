@@ -4,9 +4,9 @@ Last updated: 2026-11-28
 
 ## Current phase
 
-**Phase 5: assessments. Complete, pending review.**
+**Phase 6: text AI mentor. Complete, pending review.**
 
-Phases 1 to 4 are complete and merged.
+Phases 1 to 5 are complete and merged. The AI provider choice (A6) awaits the product owner: Claude is recommended and built; the mock stays the default until a key is set.
 
 ## Phase 0: inspection (done)
 
@@ -221,6 +221,51 @@ Verified against local Postgres 16 and Redis 7, using the preinstalled Chromium 
 - Speaking practice in "Up next" arrives with the practice phase.
 - Writing feedback comes from the built-in practice checker until an AI provider is chosen (A6); the page says so.
 
+## Phase 6: text AI mentor
+
+Designs: `Mentor.dc.html` (chat) and `Lesson.dc.html` (lesson panel) existed. Every other state was drawn first in HTML in `designs/luminai-canvas/project/MentorStates.dc.html` (new conversation, failed and stopped replies, daily limit, rename and delete, mobile, lesson panel before the first question, Settings → Mentor, dark), because of the Figma Starter limit (A46). Decisions are in ADR-007; model, routes and screens in `docs/architecture/ai-mentor.md`.
+
+| Gate item (requirements §14)                    | Status | Where                                                                                                                    |
+| ----------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Per-user mentor profile                         | Done   | `ai_mentors`; `GET/PATCH /mentor/profile`; Settings → Mentor (name, teaching style, delete all)                          |
+| Conversation create, list, rename, delete       | Done   | `/mentor/conversations*`; list grouped Today / This week / Earlier with rename in place and a delete dialog              |
+| Message persistence                             | Done   | `ai_messages` with status, request id, tokens, latency; cursor pagination                                                |
+| Provider abstraction and mock provider          | Done   | `apps/api/src/ai`: `AiProvider`, `MockAiProvider` (default outside production)                                           |
+| One production provider adapter                 | Done   | `AnthropicProvider` (Claude), `AI_PROVIDER=anthropic`; also used for Phase 5 writing feedback                            |
+| SSE streaming UI                                | Done   | `POST …/messages` event stream; web proxy passes streams through; `/mentor`, `/mentor/[id]`, lesson panel                |
+| Quotas, timeout, cancellation and usage logging | Done   | Rolling 24 h allowance with an advisory lock; `MENTOR_TIMEOUT_MS`; Stop aborts and stores `CANCELLED`; `ai_usage_events` |
+| AI disclosure and error states                  | Done   | "AI-generated" on every reply; failed, stopped and limit states; `/ai-disclosure` rewritten                              |
+
+### Gate tests
+
+| Required test                            | Covered by (`apps/api/test/mentor.integration.spec.ts` unless noted)                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation ownership enforced          | "creates, lists, renames and deletes only the learner’s own conversations" (404 on every route for others); "needs a signed-in learner, and course or lesson context they can open"             |
+| Provider failure handled without leaking | "reports provider failures without details, keeps partial text as failed, and charges nothing"; `apps/api/src/ai/providers.spec.ts` (error mapping)                                             |
+| Streaming completion and failure events  | "streams started, deltas, completed and usage, and stores both messages"; "stops a reply that runs past the time limit" (`AI_TIMEOUT`)                                                          |
+| Client disconnect and cancellation       | "cancels generation when the client goes away and records the reply as cancelled" (real HTTP connection aborted mid-stream)                                                                     |
+| Duplicate request doesn't duplicate      | "does not duplicate a message when the same request is sent again"; "lets exactly one of two concurrent identical requests through"; "retries a failed reply in place with the same request id" |
+| Usage limit enforced                     | "enforces the daily limit before streaming, with Retry-After" (includes parallel sends)                                                                                                         |
+| End to end                               | `apps/web/e2e/mentor.spec.ts`: settings, new chat, failure and retry, reload, rename, delete; lesson panel, resume and Expand                                                                   |
+
+### Test results (local run, 2026-11-28)
+
+| Suite                                              | Result                                                                                                               |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck` | Pass                                                                                                                 |
+| `pnpm test` (unit)                                 | 111 pass (API 78, contracts 33)                                                                                      |
+| `pnpm test:integration`                            | 137 pass (database 10, API 127)                                                                                      |
+| `pnpm build`                                       | Web, API, contracts, database build                                                                                  |
+| `pnpm test:e2e` (desktop + mobile)                 | 48 pass, 2 skipped by design. In a second full run one catalogue test timed out once and passed on 4 re-runs (flaky) |
+
+Verified against local Postgres 16 and Redis 7 with the mock provider; the Claude adapter is covered by unit tests only (no key here). Screenshots (desktop and mobile, light and dark) are in the project files under `screenshots/phase-6/`.
+
+### Differences from the design
+
+- The "Practise saying it out loud" voice action is left out until the speech phase.
+- "From: The rule of three, lesson 2.1" source links under replies need course retrieval (Phase 7).
+- Settings tabs keep the app's existing underline style rather than the segmented control drawn in board 7.
+
 ## Known issues and debt
 
 - Docker Compose not yet run (see above).
@@ -232,8 +277,11 @@ Verified against local Postgres 16 and Redis 7, using the preinstalled Chromium 
 - The password-reset e2e test occasionally times out under full-suite load (desktop and mobile seen) and passes on re-run; CI retries once. Worth a closer look.
 - Breached-password check and admin MFA are pre-production tasks (A18, A19).
 - No Dockerfiles yet: they depend on the hosting choice (assumption A5).
-- Writing feedback runs inside the submit request (15 s timeout). A real AI provider may need it moved to the worker (ADR-006).
+- Writing feedback runs inside the submit request (now 20 s timeout). With a real provider it may need to move to the worker (ADR-006, ADR-007).
+- The mentor sends recent history only (20 turns); there are no conversation summaries yet.
+- Usage events record tokens and latency, but there's no cost report yet.
+- The catalogue e2e test timed out once under full-suite load (Phase 6 run) and passed on re-run.
 
 ## Next task
 
-**Phase 6, task 1:** the AI mentor. Choose the AI provider (A6), then replace the mock writing-feedback provider and add the mentor panel beside the lesson.
+**Confirm the AI provider (A6)**, then **Phase 7, task 1:** course retrieval (RAG): ingest published lesson content, chunk and embed it, and give the mentor cited course context.

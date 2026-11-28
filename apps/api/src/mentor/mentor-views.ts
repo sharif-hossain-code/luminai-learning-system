@@ -13,7 +13,9 @@ export type MessageRow = Prisma.AiMessageGetPayload<object>;
 export const DEFAULT_TITLE = 'New conversation';
 
 export function toConversation(row: ConversationRow): Conversation {
-  const course = row.course ? { id: row.course.id, slug: row.course.slug, title: row.course.title } : null;
+  const course = row.course
+    ? { id: row.course.id, slug: row.course.slug, title: row.course.title }
+    : null;
   // A course that was deleted leaves a general conversation behind.
   const type = course ? row.contextType : 'GENERAL';
   return {
@@ -46,7 +48,11 @@ export function toMessage(row: MessageRow): MentorMessage {
 }
 
 export function toProfile(
-  row: { displayName: string; learningStyle: MentorProfile['learningStyle']; updatedAt: Date } | null,
+  row: {
+    displayName: string;
+    learningStyle: MentorProfile['learningStyle'];
+    updatedAt: Date;
+  } | null,
   conversationCount: number,
 ): MentorProfile {
   return {
@@ -59,7 +65,12 @@ export function toProfile(
 
 /** A title from the first message: its first line, at most 60 characters, cut at a word. */
 export function titleFrom(content: string): string {
-  const line = content.split('\n').find((part) => part.trim())?.trim().replace(/\s+/g, ' ') ?? '';
+  const line =
+    content
+      .split('\n')
+      .find((part) => part.trim())
+      ?.trim()
+      .replace(/\s+/g, ' ') ?? '';
   if (line.length <= 60) return line || DEFAULT_TITLE;
   const cut = line.slice(0, 60);
   const space = cut.lastIndexOf(' ');

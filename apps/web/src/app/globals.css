@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* `dark:` follows the app's theme switch, not the OS setting. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /*
  * Design tokens. Source of truth: the Figma file (variables and styles), exported to
  * docs/design-system/tokens.md. Light is the default theme; dark applies when

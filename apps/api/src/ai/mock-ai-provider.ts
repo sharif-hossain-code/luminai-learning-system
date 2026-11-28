@@ -1,4 +1,10 @@
-import { AiProviderError, estimateTokens, type AiProvider, type ChatChunk, type ChatInput } from './ai-provider.js';
+import {
+  AiProviderError,
+  estimateTokens,
+  type AiProvider,
+  type ChatChunk,
+  type ChatInput,
+} from './ai-provider.js';
 
 /**
  * A deterministic stand-in for a real model, for development and tests (never
@@ -43,13 +49,20 @@ export class MockAiProvider implements AiProvider {
       }
     }
     const prompt = input.system + input.messages.map((turn) => turn.content).join('\n');
-    yield { type: 'usage', inputTokens: estimateTokens(prompt), outputTokens: estimateTokens(text) };
+    yield {
+      type: 'usage',
+      inputTokens: estimateTokens(prompt),
+      outputTokens: estimateTokens(text),
+    };
     yield { type: 'stop', reason: 'end' };
   }
 
   private reply(input: ChatInput, question: string): string {
     const lesson = /<lesson_title>([^<]{1,200})<\/lesson_title>/.exec(input.system)?.[1];
-    const quoted = question.replace(/\[\[mock:[a-z-]+\]\]/g, '').trim().slice(0, 160);
+    const quoted = question
+      .replace(/\[\[mock:[a-z-]+\]\]/g, '')
+      .trim()
+      .slice(0, 160);
     return [
       'This is a practice reply from the built-in mentor, because no AI provider is connected yet.',
       lesson ? `You're asking about "${lesson}".` : '',
