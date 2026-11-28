@@ -511,7 +511,7 @@ export class AssessmentsService {
       try {
         const raw = await this.feedback.evaluate(
           { prompt: question.prompt, rubric: question.rubric, answer: response.text },
-          AbortSignal.timeout(FEEDBACK_TIMEOUT_MS),
+          AbortSignal.timeout(this.feedback.timeoutMs ?? FEEDBACK_TIMEOUT_MS),
         );
         feedback = boundFeedback(raw, question.rubric, this.feedback.name, new Date());
         await this.logUsage(userId, AiMessageStatus.COMPLETED, started);

@@ -4,11 +4,14 @@ import type { AppConfig } from '../config/env.schema.js';
 import { AI_PROVIDER, type AiProvider } from './ai-provider.js';
 import { createAnthropicProvider } from './anthropic-provider.js';
 import { MockAiProvider } from './mock-ai-provider.js';
+import { createOllamaProvider } from './ollama-provider.js';
 
 export function createAiProvider(config: AppConfig): AiProvider {
   switch (config.AI_PROVIDER) {
     case 'anthropic':
       return createAnthropicProvider(config);
+    case 'ollama':
+      return createOllamaProvider(config);
     case 'mock':
       return new MockAiProvider(config.NODE_ENV === 'test' ? 0 : 15);
   }

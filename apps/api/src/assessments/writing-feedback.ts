@@ -33,6 +33,8 @@ export interface RawFeedback {
 
 export interface WritingFeedbackProvider {
   readonly name: string;
+  /** How long one answer may take; the service default applies when unset. */
+  readonly timeoutMs?: number;
   evaluate(request: FeedbackRequest, signal: AbortSignal): Promise<RawFeedback>;
 }
 

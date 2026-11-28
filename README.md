@@ -61,7 +61,7 @@ pnpm dev
 - Web: http://localhost:3000. Create an account at `/sign-up`. The **System status** page shows whether the web app can reach the API.
 - Email: verification and password-reset emails land in Mailpit at http://localhost:8025. Nothing leaves your machine.
 - API docs: http://localhost:4000/api/v1/openapi.json (OpenAPI 3.1, not served in production).
-- AI mentor: http://localhost:3000/mentor and the panel beside each lesson. Without an AI provider it gives clearly labelled practice replies (see "AI provider" below).
+- AI mentor: http://localhost:3000/mentor and the panel beside each lesson. It uses a free local model through Ollama, or clearly labelled practice replies until Ollama is set up (see "AI provider" below).
 - API liveness / readiness: http://localhost:4000/api/v1/health/live and `/health/ready`
 
 The browser only talks to the web app: `/api/v1/*` on port 3000 is proxied to the API (`API_URL`), so the session cookie is first-party. See `docs/security/web-security.md`.
@@ -70,17 +70,46 @@ To make yourself an admin locally, sign up, then run `pnpm --filter @luminai/dat
 
 ## AI provider
 
-The AI mentor and the feedback on written quiz answers call an AI model through one provider interface (`apps/api/src/ai`). Set it in `.env`:
+The AI mentor and the feedback on written quiz answers call an AI model through one provider interface (`apps/api/src/ai`). The project uses a **free, open-source model through [Ollama](https://ollama.com)**, which runs on your own PC. No account or API key is needed.
 
-| Variable                     | Default  | Meaning                                                                                       |
-| ---------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `AI_PROVIDER`                | `mock`   | `mock` (built-in practice replies, no network; refused in production) or `anthropic` (Claude) |
-| `AI_API_KEY`                 | (empty)  | Required unless `AI_PROVIDER=mock`. Keep it in `.env` or a secret store, never in code        |
-| `AI_MODEL`                   | provider | Optional model override (Claude default: `claude-opus-5-5`)                                   |
-| `AI_EFFORT`                  | `medium` | `low`, `medium` or `high`: how much the model thinks before answering                         |
-| `MENTOR_DAILY_MESSAGE_LIMIT` | `50`     | Mentor messages per learner in a rolling 24 hours                                             |
-| `MENTOR_MAX_OUTPUT_TOKENS`   | `1024`   | Longest mentor reply                                                                          |
-| `MENTOR_TIMEOUT_MS`          | `60000`  | A reply that takes longer fails with a "try again" message                                    |
+### Set up Ollama (Windows)
+
+1. Download and install Ollama for Windows from https://ollama.com/download. It runs in the background and listens on `http://localhost:11434`.
+2. In PowerShell, download the model once (about 2 GB):
+
+   ```powershell
+   ollama pull llama3.2
+   ```
+
+3. Check that it answers: `ollama run llama3.2 "Say hello"`.
+4. In `.env`, set:
+
+   ```bash
+   AI_PROVIDER=ollama
+   AI_MODEL=llama3.2
+   ```
+
+5. Restart `pnpm dev`, open http://localhost:3000/mentor and ask something.
+
+On macOS or Linux, install from the same page (or `curl -fsSL https://ollama.com/install.sh | sh` on Linux); the other steps are the same.
+
+**Choosing a model.** `llama3.2` (3B) runs on most laptops, even without a graphics card. With 16 GB of memory or a GPU, `qwen2.5:7b` or `llama3.1:8b` give noticeably better answers: `ollama pull qwen2.5:7b`, then set `AI_MODEL=qwen2.5:7b`. Any model from https://ollama.com/library works. On a slow machine the first reply can take a while as the model loads; raise `MENTOR_TIMEOUT_MS` and `AI_FEEDBACK_TIMEOUT_MS` if replies time out.
+
+Without Ollama, `AI_PROVIDER=mock` (the default) gives clearly labelled practice replies, which is enough to work on the interface. Claude (`AI_PROVIDER=anthropic` with `AI_API_KEY`) is also built in if a paid model is ever wanted.
+
+### Settings
+
+| Variable                     | Default                  | Meaning                                                                                              |
+| ---------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `AI_PROVIDER`                | `mock`                   | `ollama` (free open-source models), `mock` (practice replies, refused in production) or `anthropic`  |
+| `AI_MODEL`                   | provider default         | Ollama: any pulled model, default `llama3.2`. Claude default: `claude-opus-5-5`                      |
+| `AI_BASE_URL`                | `http://localhost:11434` | Where Ollama listens, if not on this machine                                                         |
+| `AI_API_KEY`                 | (empty)                  | Required for `anthropic`; optional bearer token for an Ollama server behind a proxy. Never commit it |
+| `AI_EFFORT`                  | `medium`                 | Claude only: `low`, `medium` or `high`                                                               |
+| `MENTOR_DAILY_MESSAGE_LIMIT` | `50`                     | Mentor messages per learner in a rolling 24 hours                                                    |
+| `MENTOR_MAX_OUTPUT_TOKENS`   | `1024`                   | Longest mentor reply                                                                                 |
+| `MENTOR_TIMEOUT_MS`          | `60000`                  | A reply that takes longer fails with a "try again" message                                           |
+| `AI_FEEDBACK_TIMEOUT_MS`     | `20000`                  | Time for AI feedback on each written quiz answer                                                     |
 
 Restart `pnpm dev` after changing them. See `docs/architecture/ai-mentor.md` and `docs/adr/ADR-007-ai-provider.md`.
 

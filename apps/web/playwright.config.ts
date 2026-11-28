@@ -35,6 +35,8 @@ const apiEnv = {
   // Rate limits have their own integration tests; e2e runs many sign-ups from one address.
   RATE_LIMIT_ENABLED: 'false',
   LOG_LEVEL: 'warn',
+  // The built-in mock model, so the suite needs no Ollama and replies are predictable.
+  AI_PROVIDER: 'mock',
   PATH: process.env.PATH ?? '',
 };
 

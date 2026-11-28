@@ -1,6 +1,6 @@
 # AI mentor
 
-Phase 6. Decisions in ADR-007. Designs: `designs/luminai-canvas/project/Mentor.dc.html` (chat), `Lesson.dc.html` (lesson panel) and `MentorStates.dc.html` (new, failed and stopped replies, daily limit, rename and delete, mobile, lesson panel before the first question, Settings → Mentor, dark).
+Phase 6. Decisions in ADR-007. The model is a free open-source one served by Ollama (`AI_PROVIDER=ollama`, default `llama3.2`); setup in the README. Designs: `designs/luminai-canvas/project/Mentor.dc.html` (chat), `Lesson.dc.html` (lesson panel) and `MentorStates.dc.html` (new, failed and stopped replies, daily limit, rename and delete, mobile, lesson panel before the first question, Settings → Mentor, dark).
 
 ## Data
 

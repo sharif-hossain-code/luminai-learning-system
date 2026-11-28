@@ -28,7 +28,7 @@ import {
       useFactory: (config: AppConfig, ai: AiProvider): WritingFeedbackProvider =>
         config.AI_PROVIDER === 'mock'
           ? new MockWritingFeedbackProvider()
-          : new AiWritingFeedbackProvider(ai),
+          : new AiWritingFeedbackProvider(ai, config.AI_FEEDBACK_TIMEOUT_MS),
     },
   ],
 })

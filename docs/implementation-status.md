@@ -6,7 +6,7 @@ Last updated: 2026-11-28
 
 **Phase 6: text AI mentor. Complete, pending review.**
 
-Phases 1 to 5 are complete and merged. The AI provider choice (A6) awaits the product owner: Claude is recommended and built; the mock stays the default until a key is set.
+Phases 1 to 5 are complete and merged. AI provider (A6): free open-source models through Ollama, chosen by the product owner; see README "AI provider" for the Windows setup.
 
 ## Phase 0: inspection (done)
 
@@ -250,15 +250,15 @@ Designs: `Mentor.dc.html` (chat) and `Lesson.dc.html` (lesson panel) existed. Ev
 
 ### Test results (local run, 2026-11-28)
 
-| Suite                                              | Result                                                                                                               |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `pnpm format:check`, `pnpm lint`, `pnpm typecheck` | Pass                                                                                                                 |
-| `pnpm test` (unit)                                 | 111 pass (API 78, contracts 33)                                                                                      |
-| `pnpm test:integration`                            | 137 pass (database 10, API 127)                                                                                      |
-| `pnpm build`                                       | Web, API, contracts, database build                                                                                  |
-| `pnpm test:e2e` (desktop + mobile)                 | 48 pass, 2 skipped by design. In a second full run one catalogue test timed out once and passed on 4 re-runs (flaky) |
+| Suite                                              | Result                                                                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck` | Pass                                                                                                                                                                     |
+| `pnpm test` (unit)                                 | 116 pass (API 83, contracts 33)                                                                                                                                          |
+| `pnpm test:integration`                            | 137 pass (database 10, API 127)                                                                                                                                          |
+| `pnpm build`                                       | Web, API, contracts, database build                                                                                                                                      |
+| `pnpm test:e2e` (desktop + mobile)                 | 48 pass, 2 skipped by design. Across runs, the known password-reset test (Phase 2) and one catalogue test each timed out once under full-suite load and passed on re-run |
 
-Verified against local Postgres 16 and Redis 7 with the mock provider; the Claude adapter is covered by unit tests only (no key here). Screenshots (desktop and mobile, light and dark) are in the project files under `screenshots/phase-6/`.
+Verified against local Postgres 16 and Redis 7 with the mock provider. The Ollama adapter has unit tests and was run over real HTTP against a stand-in server; a real Ollama download was blocked in the build environment, so the first run with a real model happens on your PC. The Claude adapter is covered by unit tests only. Screenshots (desktop and mobile, light and dark) are in the project files under `screenshots/phase-6/`.
 
 ### Differences from the design
 
@@ -284,4 +284,4 @@ Verified against local Postgres 16 and Redis 7 with the mock provider; the Claud
 
 ## Next task
 
-**Confirm the AI provider (A6)**, then **Phase 7, task 1:** course retrieval (RAG): ingest published lesson content, chunk and embed it, and give the mentor cited course context.
+**Try the mentor with Ollama locally**, then **Phase 7, task 1:** course retrieval (RAG): ingest published lesson content, chunk and embed it, and give the mentor cited course context (Ollama embeddings keep it free).

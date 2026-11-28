@@ -41,7 +41,10 @@ const SCHEMA = {
  * before anyone sees it, and a failure is stored as "feedback unavailable".
  */
 export class AiWritingFeedbackProvider implements WritingFeedbackProvider {
-  constructor(private readonly ai: AiProvider) {}
+  constructor(
+    private readonly ai: AiProvider,
+    readonly timeoutMs?: number,
+  ) {}
 
   get name(): string {
     return this.ai.name;
