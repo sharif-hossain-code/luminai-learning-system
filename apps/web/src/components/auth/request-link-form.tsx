@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePending } from '@/lib/use-pending';
 
 /**
  * Email field that asks the API for a fresh link. The API answers the same way
@@ -25,7 +26,7 @@ export function RequestLinkForm({
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = usePending();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

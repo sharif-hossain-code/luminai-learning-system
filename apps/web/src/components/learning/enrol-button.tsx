@@ -5,11 +5,12 @@ import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { apiFetch, ApiError } from '@/lib/api-client';
+import { usePending } from '@/lib/use-pending';
 
 /** Enrols the learner, then opens the first lesson. Enrolling twice is harmless (the API is idempotent). */
 export function EnrolButton({ courseId, slug }: { courseId: string; slug: string }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = usePending();
   const [error, setError] = useState<string | null>(null);
 
   async function enrol() {

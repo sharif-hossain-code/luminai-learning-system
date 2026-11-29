@@ -11,6 +11,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { TextField } from '@/components/ui/field';
 import { PasswordRules } from '@/components/ui/password-rules';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePending } from '@/lib/use-pending';
 
 type State = 'form' | 'done' | 'invalid';
 
@@ -24,7 +25,7 @@ export function ResetPassword() {
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = usePending();
 
   useEffect(() => {
     if (initialToken) window.history.replaceState(null, '', '/reset-password');

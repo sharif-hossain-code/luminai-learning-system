@@ -12,6 +12,7 @@ import { Checkbox, TextField } from '@/components/ui/field';
 import { PasswordRules } from '@/components/ui/password-rules';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { zodFieldErrors } from '@/lib/form-errors';
+import { usePending } from '@/lib/use-pending';
 
 type Fields = 'displayName' | 'email' | 'password' | 'acceptTerms';
 
@@ -24,7 +25,7 @@ export function SignUpForm() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Fields, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = usePending();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

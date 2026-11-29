@@ -39,7 +39,7 @@ docker compose ps             # all three should show "healthy"
 
 pnpm db:migrate               # apply migrations to the development database
 pnpm db:seed                  # create the roles and course categories (safe to re-run)
-pnpm --filter @luminai/api build && pnpm --filter @luminai/api seed:demo   # optional: six sample courses
+pnpm seed:demo               # six sample courses for the catalogue (safe to re-run)
 ```
 
 Run `pnpm db:generate` again whenever you pull changes to `packages/database/prisma/schema.prisma`, then `pnpm db:migrate`.
@@ -124,30 +124,32 @@ ollama pull nomic-embed-text
 Publishing a course indexes it in the background worker (started by `pnpm dev`). To index courses that already exist, such as the demo catalogue, or after changing `AI_EMBEDDING_MODEL`, run:
 
 ```powershell
-pnpm --filter @luminai/api build
-pnpm --filter @luminai/api rag:index
+pnpm rag:index
 pnpm --filter @luminai/api rag:eval   # optional: how well search finds the right lesson
 ```
+
+`pnpm seed:demo` already runs `pnpm rag:index` for you after loading the sample courses.
 
 If Ollama or the embedding model isn't available, courses are still searchable by keywords, and the Course studio's "Mentor search" panel says so. Settings: `AI_EMBEDDING_PROVIDER`, `AI_EMBEDDING_MODEL` (default `nomic-embed-text`), `RAG_TOP_K`, `RAG_MIN_SIMILARITY`, `RAG_QUERY_TIMEOUT_MS`. See `docs/architecture/course-retrieval.md` and `docs/adr/ADR-008-course-retrieval.md`.
 
 ## Everyday commands
 
-| Command                                | What it does                                                                        |
-| -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `pnpm dev`                             | Run web and API in watch mode                                                       |
-| `pnpm build`                           | Build every package and app                                                         |
-| `pnpm lint`                            | ESLint everywhere                                                                   |
-| `pnpm typecheck`                       | TypeScript in strict mode everywhere                                                |
-| `pnpm test`                            | Unit tests                                                                          |
-| `pnpm test:integration`                | Integration tests against the test database (`TEST_DATABASE_URL`) and Redis         |
-| `pnpm test:e2e`                        | Playwright end-to-end tests on desktop and mobile (run `pnpm build` first)          |
-| `pnpm format` / `pnpm format:check`    | Prettier                                                                            |
-| `pnpm db:generate`                     | Generate the Prisma client (after install and after schema changes)                 |
-| `pnpm db:migrate`                      | Create and apply a migration after editing `packages/database/prisma/schema.prisma` |
-| `pnpm db:migrate:deploy`               | Apply committed migrations without creating new ones (CI and deployments)           |
-| `pnpm db:seed`                         | Seed reference data (roles, course categories)                                      |
-| `pnpm --filter @luminai/api seed:demo` | Publish the sample course catalogue (development only; skips courses that exist)    |
+| Command                             | What it does                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Run web and API in watch mode                                                       |
+| `pnpm build`                        | Build every package and app                                                         |
+| `pnpm lint`                         | ESLint everywhere                                                                   |
+| `pnpm typecheck`                    | TypeScript in strict mode everywhere                                                |
+| `pnpm test`                         | Unit tests                                                                          |
+| `pnpm test:integration`             | Integration tests against the test database (`TEST_DATABASE_URL`) and Redis         |
+| `pnpm test:e2e`                     | Playwright end-to-end tests on desktop and mobile (run `pnpm build` first)          |
+| `pnpm format` / `pnpm format:check` | Prettier                                                                            |
+| `pnpm db:generate`                  | Generate the Prisma client (after install and after schema changes)                 |
+| `pnpm db:migrate`                   | Create and apply a migration after editing `packages/database/prisma/schema.prisma` |
+| `pnpm db:migrate:deploy`            | Apply committed migrations without creating new ones (CI and deployments)           |
+| `pnpm db:seed`                      | Seed reference data (roles, course categories)                                      |
+| `pnpm seed:demo`                    | Publish the sample course catalogue and index it for the mentor (development only)  |
+| `pnpm rag:index`                    | Index published courses for the mentor's course search                              |
 
 Before the first `pnpm test:e2e`, install the browser once: `pnpm --filter @luminai/web exec playwright install chromium`. The suite starts its own API (port 4100, against `TEST_DATABASE_URL`), a test mail sink and the web app (port 3100), so don't run it at the same time as `pnpm test:integration`. It also loads the sample catalogue into the test database. To use a browser that is already installed, set `PLAYWRIGHT_CHANNEL=chrome` or `PLAYWRIGHT_EXECUTABLE_PATH=/path/to/chromium`.
 
@@ -163,6 +165,8 @@ Before the first `pnpm test:e2e`, install the browser once: `pnpm --filter @lumi
 | Port 5432 or 6379 already in use                                             | Stop the other service, or change `POSTGRES_PORT`/`REDIS_PORT` and the matching URLs in `.env`                                                                                                                                                                           |
 | Integration tests refuse to run                                              | `TEST_DATABASE_URL` must point to a database whose name contains `test`. The `luminai_test` database is created the first time the Postgres container starts; if you created the volume before this, run `docker compose exec postgres createdb -U luminai luminai_test` |
 | No email arrives                                                             | Check Mailpit at http://localhost:8025 and that the worker is running (`pnpm dev` starts it). `SMTP_URL` must be `smtp://localhost:1025`                                                                                                                                 |
+| The course catalogue is empty                                                | No course has been published yet. Run `pnpm seed:demo` to load the six sample courses, then reload `/courses`                                                                                                                                                            |
+| The mentor says "The mentor couldn't answer just now"                        | The message ends with a "Local setup" note saying what to fix: start Ollama, `ollama pull` the model in `AI_MODEL`, or raise `MENTOR_TIMEOUT_MS`. Restart `pnpm dev` after editing `.env`                                                                                |
 | Changed the Postgres password after first start                              | The volume keeps the old one. Reset local data with `docker compose down -v` (this deletes local databases)                                                                                                                                                              |
 
 ## Contributing

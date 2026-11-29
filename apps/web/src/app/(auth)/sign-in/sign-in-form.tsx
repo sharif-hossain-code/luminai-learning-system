@@ -12,6 +12,7 @@ import { TextField } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { zodFieldErrors } from '@/lib/form-errors';
 import { safeNextPath } from '@/lib/safe-next';
+import { usePending } from '@/lib/use-pending';
 
 type Fields = 'email' | 'password';
 
@@ -23,7 +24,7 @@ export function SignInForm() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Partial<Record<Fields, string>>>({});
   const [formError, setFormError] = useState<ApiError | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = usePending();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

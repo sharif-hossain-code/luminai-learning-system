@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { plural, quizPlace, wordCount } from '@/lib/assessment-format';
+import { usePending } from '@/lib/use-pending';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -241,7 +242,7 @@ export function AttemptForm({
   );
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [confirming, setConfirming] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = usePending();
   const [error, setError] = useState<string | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // The newest answers, for saves and submit (updated in `change`, so timers never read stale state).

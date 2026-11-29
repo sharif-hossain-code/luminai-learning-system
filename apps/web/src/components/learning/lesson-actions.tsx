@@ -9,6 +9,7 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { ApiError } from '@/lib/api-client';
 import { stepHref } from '@/lib/learning-links';
 import { useLessonProgress } from './lesson-progress';
+import { usePending } from '@/lib/use-pending';
 
 /** The footer of a lesson: previous, completion and next, following the lesson's completion rule. */
 export function LessonActions({
@@ -30,7 +31,7 @@ export function LessonActions({
 }) {
   const router = useRouter();
   const { progress, save, finishedCourse, course } = useLessonProgress();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = usePending();
   const [error, setError] = useState<string | null>(null);
   const completed = progress.state === 'COMPLETED';
   const nextOpen = next && !next.locked;

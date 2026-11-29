@@ -7,6 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ApiError, apiFetch } from '@/lib/api-client';
 import { attemptHref } from '@/lib/learning-links';
+import { usePending } from '@/lib/use-pending';
 
 /**
  * Starts an attempt (or reopens the one in progress: the API returns it instead of
@@ -24,7 +25,7 @@ export function StartAttemptButton({
   variant?: 'primary' | 'secondary';
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = usePending();
   const [error, setError] = useState<string | null>(null);
 
   async function start() {
