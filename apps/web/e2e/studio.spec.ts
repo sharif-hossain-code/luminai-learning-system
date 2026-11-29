@@ -79,6 +79,10 @@ test('an administrator writes a course, fixes what blocks publishing, and publis
   await publishing.getByRole('button', { name: 'Publish now' }).click();
   await expect(page.getByText('Published. Learners now see this version.')).toBeVisible();
   await expect(publishing.getByText('Live', { exact: true })).toBeVisible();
+  // Publishing indexes the live version for the mentor's course search.
+  const search = page.getByRole('region', { name: 'Mentor search' });
+  await expect(search.getByText('Ready', { exact: true })).toBeVisible();
+  await expect(search.getByText('Meaning + keywords')).toBeVisible();
 
   // Learners now find it in the catalogue.
   await page.goto(`/courses?q=${encodeURIComponent('Giving useful feedback')}`);

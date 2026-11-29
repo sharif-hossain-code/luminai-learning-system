@@ -31,7 +31,7 @@ export function citedRefs(text: string, known: readonly number[]): number[] {
   const allowed = new Set(known);
   const found = new Set<number>();
   for (const match of text.matchAll(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g)) {
-    for (const part of match[1]!.split(',')) {
+    for (const part of (match[1] ?? '').split(',')) {
       const ref = Number(part.trim());
       if (allowed.has(ref)) found.add(ref);
     }

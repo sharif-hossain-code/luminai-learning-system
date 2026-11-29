@@ -113,6 +113,24 @@ Without Ollama, `AI_PROVIDER=mock` (the default) gives clearly labelled practice
 
 Restart `pnpm dev` after changing them. See `docs/architecture/ai-mentor.md` and `docs/adr/ADR-007-ai-provider.md`.
 
+### Course search for the mentor (answers with sources)
+
+The mentor searches the published lessons of the learner's courses and shows the lessons it used as numbered sources. It needs a small, free embedding model in Ollama (about 270 MB):
+
+```powershell
+ollama pull nomic-embed-text
+```
+
+Publishing a course indexes it in the background worker (started by `pnpm dev`). To index courses that already exist, such as the demo catalogue, or after changing `AI_EMBEDDING_MODEL`, run:
+
+```powershell
+pnpm --filter @luminai/api build
+pnpm --filter @luminai/api rag:index
+pnpm --filter @luminai/api rag:eval   # optional: how well search finds the right lesson
+```
+
+If Ollama or the embedding model isn't available, courses are still searchable by keywords, and the Course studio's "Mentor search" panel says so. Settings: `AI_EMBEDDING_PROVIDER`, `AI_EMBEDDING_MODEL` (default `nomic-embed-text`), `RAG_TOP_K`, `RAG_MIN_SIMILARITY`, `RAG_QUERY_TIMEOUT_MS`. See `docs/architecture/course-retrieval.md` and `docs/adr/ADR-008-course-retrieval.md`.
+
 ## Everyday commands
 
 | Command                                | What it does                                                                        |

@@ -35,6 +35,7 @@ import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { formatDuration, LESSON_TYPES, LEVEL_LABELS, plural } from '@/lib/course-format';
 import { QUESTION_TYPE_LABELS } from '@/lib/assessment-format';
+import { MentorSearchPanel } from './mentor-search-panel';
 import { ChangesBadge, StatusBadge } from './status-badge';
 import { linesToList, useCourse, type Notice } from './use-course';
 
@@ -1304,6 +1305,7 @@ export function CourseEditor({
         >
           <PublishPanel course={course} mutate={mutate} busy={busy} onPublished={refreshVersions} />
           <VersionsPanel versions={versions} />
+          <MentorSearchPanel courseId={course.id} liveVersion={course.liveVersion} />
         </aside>
       </div>
     </div>

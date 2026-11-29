@@ -4,6 +4,7 @@ import { Sparkles } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
+import { CitedText, GeneralGuidanceLabel, MessageSources } from './message-sources';
 import type { ChatItem } from './use-mentor-chat';
 
 /** The mentor's tile: a sparkle on the secondary (violet) colour. */
@@ -23,14 +24,26 @@ export function MentorAvatar({ size = 'md' }: { size?: 'md' | 'lg' | 'xl' }) {
   );
 }
 
-/** Plain text with paragraphs and line breaks; never HTML. */
-export function MessageText({ text }: { text: string }) {
+/** Plain text with paragraphs and line breaks; never HTML. Citations become source badges. */
+export function MessageText({
+  text,
+  sources = [],
+  linked = false,
+}: {
+  text: string;
+  sources?: ChatItem['sources'];
+  linked?: boolean;
+}) {
   const paragraphs = text.split(/\n{2,}/).filter((part) => part.trim());
   return (
     <>
       {paragraphs.map((paragraph, index) => (
         <p key={index} className="m-0 whitespace-pre-wrap">
-          {paragraph.trim()}
+          {sources.length ? (
+            <CitedText text={paragraph.trim()} sources={sources} linked={linked} />
+          ) : (
+            paragraph.trim()
+          )}
         </p>
       ))}
     </>
@@ -68,6 +81,7 @@ function AssistantMessage({
       {compact ? null : <MentorAvatar />}
       <div className="flex min-w-0 flex-col gap-2">
         <span className="text-caption font-semibold text-secondary-strong">{label}</span>
+        {item.status === 'COMPLETED' && item.grounded === false ? <GeneralGuidanceLabel /> : null}
         {item.status === 'FAILED' && !item.content ? null : (
           <div
             className={cn(
@@ -77,7 +91,13 @@ function AssistantMessage({
                 : 'px-[18px] py-4 text-[1rem] leading-[1.5625rem]',
             )}
           >
-            {item.content ? <MessageText text={item.content} /> : null}
+            {item.content ? (
+              <MessageText
+                text={item.content}
+                sources={item.sources}
+                linked={item.status === 'COMPLETED'}
+              />
+            ) : null}
             {streaming ? (
               item.content ? (
                 <Caret />
@@ -90,6 +110,9 @@ function AssistantMessage({
             ) : null}
           </div>
         )}
+        {item.status === 'COMPLETED' ? (
+          <MessageSources sources={item.sources} compact={compact} />
+        ) : null}
         {streaming ? (
           <Button
             variant="secondary"

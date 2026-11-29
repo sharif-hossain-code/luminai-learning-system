@@ -18,6 +18,14 @@ export default function AiDisclosurePage() {
         marking guide and your answer. It never sees your password, email address or payment
         details.
       </p>
+      <h2>How the mentor uses your courses</h2>
+      <p>
+        To answer, the mentor searches the published lessons of the courses you are enrolled in, and
+        only the lessons you can open. It never sees drafts, other learners’ courses or quiz
+        answers. When a reply uses a lesson, it shows the lesson as a numbered source you can open.
+        When your courses don’t cover a question, the reply says so and is labelled “General
+        guidance”.
+      </p>
       <h2>Who can read your conversations</h2>
       <p>
         Only you. Staff can’t open mentor conversations. You can rename or delete a conversation at

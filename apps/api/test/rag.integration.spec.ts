@@ -20,7 +20,7 @@ import { EMBEDDING_PROVIDER, type EmbeddingProvider } from '../src/rag/embedding
 import { evaluateRetrieval, formatReport } from '../src/rag/eval/evaluate.js';
 import { RETRIEVAL_DATASET } from '../src/rag/eval/retrieval-dataset.js';
 import { RetrievalService } from '../src/rag/retrieval.service.js';
-import { seedDemoCourses } from '../src/scripts/demo-seed.js';
+import { DEMO_OWNER_EMAIL, seedDemoCourses } from '../src/scripts/demo-seed.js';
 import { call, makeAdmin, signedInLearner, startTestApp, type TestApp } from './helpers.js';
 
 /**
@@ -476,7 +476,8 @@ describe('retrieval evaluation (demo catalogue, mock embeddings)', () => {
   it('finds the right lesson for the dataset and rejects off-topic questions', async () => {
     await seedDemoCourses(t.db, t.app.get(CourseAuthoringService));
     const courses = await t.db.course.findMany({
-      where: { ownerId: { not: admin.userId }, publishedVersionId: { not: null } },
+      // Only the demo catalogue: other test files publish courses into the same database.
+      where: { owner: { email: DEMO_OWNER_EMAIL }, publishedVersionId: { not: null } },
       select: { id: true, slug: true, publishedVersion: { select: { id: true, snapshot: true } } },
     });
     expect(courses.length).toBeGreaterThanOrEqual(6);

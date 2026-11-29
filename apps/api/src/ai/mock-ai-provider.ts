@@ -71,10 +71,10 @@ export class MockAiProvider implements AiProvider {
       lesson ? `You're asking about "${lesson}".` : '',
       `You asked: "${quoted}".`,
       // Cites like a real model would, so sources and citations can be tested.
-      passage
-        ? `Your course covers this in "${passage[2]}" [${passage[1]}].`
-        : lesson && lessonRef
-          ? `This lesson covers it [${lessonRef}].`
+      lesson && lessonRef
+        ? `This lesson covers it [${lessonRef}].`
+        : passage
+          ? `Your course covers this in "${passage[2]}" [${passage[1]}].`
           : nothingFound
             ? "Your course doesn't cover this, so this is general guidance."
             : '',
