@@ -113,11 +113,14 @@ test('a learner resets a forgotten password', async ({ page }, testInfo) => {
 
   await page.goto('/sign-in');
   await page.getByRole('link', { name: 'Forgot password?' }).click();
-  await page.getByLabel('Email').filter({ visible: true }).fill('not-an-email');
+  // Wait for the new page: until then the sign-in form's Email field matches too.
+  await expect(page.getByRole('heading', { name: 'Reset your password', level: 1 })).toBeVisible();
+  const emailField = page.getByRole('main').getByRole('textbox', { name: 'Email' });
+  await emailField.fill('not-an-email');
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText('Enter a full email address, like name@example.com.')).toBeVisible();
 
-  await page.getByLabel('Email').filter({ visible: true }).fill(email);
+  await emailField.fill(email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
   await expect(page.getByText(`If an account exists for ${email}`)).toBeVisible();
 
