@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { messageSourceSchema } from './retrieval.js';
 
 /**
  * The AI mentor (Phase 6): one private mentor configuration per learner, private
@@ -119,6 +120,13 @@ export const mentorMessageSchema = z.object({
   replyToId: z.uuid().nullable(),
   /** For learner messages: the client's requestId, so a failed reply can be retried after a reload. */
   requestId: z.uuid().nullable(),
+  /** Course passages the reply could draw on (Phase 7); `cited` marks the ones it cites. */
+  sources: z.array(messageSourceSchema).default([]),
+  /**
+   * True when relevant course material backed the reply, false when the course had
+   * nothing relevant (the reply is general guidance), null when no course was searched.
+   */
+  grounded: z.boolean().nullable().default(null),
   createdAt: z.iso.datetime(),
 });
 export type MentorMessage = z.infer<typeof mentorMessageSchema>;

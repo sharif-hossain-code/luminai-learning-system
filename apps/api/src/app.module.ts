@@ -17,6 +17,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { LearningModule } from './learning/learning.module.js';
 import { MentorModule } from './mentor/mentor.module.js';
 import { OpenApiController } from './openapi/openapi.controller.js';
+import { RagModule } from './rag/rag.module.js';
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -43,6 +44,7 @@ export class AppModule {
         LearningModule,
         AssessmentsModule,
         AiModule,
+        RagModule,
         MentorModule,
       ],
       controllers: config.NODE_ENV === 'production' ? [] : [OpenApiController],

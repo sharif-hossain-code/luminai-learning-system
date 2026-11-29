@@ -8,3 +8,4 @@ export * from './learning.js';
 export * from './mentor.js';
 export * from './openapi.js';
 export * from './password-policy.js';
+export * from './retrieval.js';

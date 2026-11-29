@@ -1,4 +1,10 @@
-import type { Conversation, MentorMessage, MentorProfile } from '@luminai/contracts';
+import {
+  messageSourceSchema,
+  type Conversation,
+  type MentorMessage,
+  type MentorProfile,
+} from '@luminai/contracts';
+import { z } from 'zod';
 import type { Prisma } from '@luminai/database';
 
 export const conversationInclude = {
@@ -43,8 +49,18 @@ export function toMessage(row: MessageRow): MentorMessage {
     generatedBy: row.role === 'ASSISTANT' ? 'AI' : null,
     replyToId: row.replyToId,
     requestId: row.role === 'USER' ? row.clientRequestId : null,
+    sources: storedSources(row.sources),
+    grounded: row.grounded,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+const sourcesSchema = z.array(messageSourceSchema);
+
+/** Sources stored with a reply; anything malformed is dropped rather than shown. */
+export function storedSources(value: unknown): MentorMessage['sources'] {
+  const parsed = sourcesSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 export function toProfile(

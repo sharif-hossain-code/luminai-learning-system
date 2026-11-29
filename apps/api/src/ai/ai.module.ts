@@ -5,6 +5,7 @@ import { AI_PROVIDER, type AiProvider } from './ai-provider.js';
 import { createAnthropicProvider } from './anthropic-provider.js';
 import { MockAiProvider } from './mock-ai-provider.js';
 import { createOllamaProvider } from './ollama-provider.js';
+import { createEmbeddingProvider, EMBEDDING_PROVIDER } from '../rag/embeddings.js';
 
 export function createAiProvider(config: AppConfig): AiProvider {
   switch (config.AI_PROVIDER) {
@@ -17,10 +18,17 @@ export function createAiProvider(config: AppConfig): AiProvider {
   }
 }
 
-/** The configured AI provider, shared by the mentor and writing feedback (ADR-007). */
+/** The configured AI provider (mentor, writing feedback) and embedding provider (retrieval). */
 @Global()
 @Module({
-  providers: [{ provide: AI_PROVIDER, inject: [APP_CONFIG], useFactory: createAiProvider }],
-  exports: [AI_PROVIDER],
+  providers: [
+    { provide: AI_PROVIDER, inject: [APP_CONFIG], useFactory: createAiProvider },
+    {
+      provide: EMBEDDING_PROVIDER,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => createEmbeddingProvider(config),
+    },
+  ],
+  exports: [AI_PROVIDER, EMBEDDING_PROVIDER],
 })
 export class AiModule {}

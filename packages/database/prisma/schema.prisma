@@ -294,6 +294,7 @@ model Course {
   /// Quizzes in the working copy: module quizzes and course-level (final) assessments.
   assessments      Assessment[]
   aiConversations  AiConversation[]
+  contentIndexes   ContentIndex[]
 
   @@index([status])
   @@index([ownerId, updatedAt])
@@ -331,6 +332,7 @@ model CourseVersion {
   liveFor     Course?             @relation("PublishedVersion")
   enrollments Enrollment[]
   attempts    AssessmentAttempt[]
+  contentIndexes ContentIndex[]
 
   @@unique([courseId, version])
   @@index([categoryId, level])
@@ -743,6 +745,10 @@ model AiMessage {
   latencyMs       Int?            @map("latency_ms")
   /// Safe error code for failed replies (never the provider's payload).
   errorCode       String?         @map("error_code")
+  /// Course sources given to the model for this reply (MessageSource[] in @luminai/contracts), with `cited` set from the reply.
+  sources         Json            @default("[]")
+  /// True when course passages backed the reply, false when none were relevant, null without course retrieval.
+  grounded        Boolean?
   createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   completedAt     DateTime?       @map("completed_at") @db.Timestamptz(3)
 
@@ -774,4 +780,86 @@ model AiUsageEvent {
 
   @@index([userId, kind, createdAt])
   @@map("ai_usage_events")
+}
+
+// ---------------------------------------------------------------------------
+// Course retrieval (Phase 7). See docs/architecture/course-retrieval.md, ADR-008.
+//
+// Only published course versions are indexed. One index per version, embedding
+// model and chunker version; chunks belong to an index and go when it goes.
+// ---------------------------------------------------------------------------
+
+enum ContentIndexStatus {
+  /// Requested (on publish or by an administrator); the worker hasn't started it.
+  PENDING
+  INDEXING
+  /// Every chunk has an embedding.
+  READY
+  /// Chunks are stored but embeddings failed: retrieval falls back to full-text search.
+  PARTIAL
+  FAILED
+
+  @@map("content_index_status")
+}
+
+model ContentIndex {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId        String             @map("course_id") @db.Uuid
+  courseVersionId String             @map("course_version_id") @db.Uuid
+  /// "provider:model:dimensions" of the embeddings, or "none" for full-text only.
+  embeddingKey    String             @map("embedding_key")
+  /// Bumped when chunking rules change, so old indexes are rebuilt.
+  chunkerVersion  String             @map("chunker_version")
+  status          ContentIndexStatus @default(PENDING)
+  chunkCount      Int                @default(0) @map("chunk_count")
+  embeddedCount   Int                @default(0) @map("embedded_count")
+  /// Safe error code (never a provider payload).
+  errorCode       String?            @map("error_code")
+  requestedAt     DateTime           @default(now()) @map("requested_at") @db.Timestamptz(3)
+  startedAt       DateTime?          @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime?          @map("finished_at") @db.Timestamptz(3)
+  durationMs      Int?               @map("duration_ms")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  course        Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseVersion CourseVersion  @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  chunks        ContentChunk[]
+
+  @@unique([courseVersionId, embeddingKey, chunkerVersion])
+  @@index([courseId])
+  @@map("content_indexes")
+}
+
+/// A section of a published lesson (or the course overview), ready for retrieval.
+model ContentChunk {
+  id              String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  indexId         String                   @map("index_id") @db.Uuid
+  courseId        String                   @map("course_id") @db.Uuid
+  courseVersionId String                   @map("course_version_id") @db.Uuid
+  /// Null for the course overview chunk.
+  moduleId        String?                  @map("module_id") @db.Uuid
+  lessonId        String?                  @map("lesson_id") @db.Uuid
+  moduleNumber    Int?                     @map("module_number")
+  lessonNumber    Int?                     @map("lesson_number")
+  /// Order within the version.
+  position        Int
+  courseTitle     String                   @map("course_title")
+  moduleTitle     String?                  @map("module_title")
+  lessonTitle     String?                  @map("lesson_title")
+  /// The heading the text sits under, if any.
+  sectionTitle    String?                  @map("section_title")
+  content         String
+  contentHash     String                   @map("content_hash")
+  /// pgvector; dimensions depend on the embedding model (see content_indexes.embedding_key).
+  embedding       Unsupported("vector")?
+  /// Filled by a trigger (weighted titles + content). Written by Postgres, never by the app.
+  searchVector    Unsupported("tsvector")? @map("search_vector")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  index ContentIndex @relation(fields: [indexId], references: [id], onDelete: Cascade)
+
+  @@index([indexId, lessonId])
+  @@index([searchVector], map: "content_chunks_search_vector_idx", type: Gin)
+  @@map("content_chunks")
 }
