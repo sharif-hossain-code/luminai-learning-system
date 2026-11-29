@@ -4,9 +4,9 @@ Last updated: 2026-11-29
 
 ## Current phase
 
-**Phase 7: course retrieval (RAG). Complete, pending review.**
+**Phase 7: course retrieval (RAG). Complete and merged.** Bug fixes from local testing are in review (see "Bug fixes after local testing").
 
-Phases 1 to 5 are complete and merged. Phase 6 (PR #6) is complete and awaiting merge; Phase 7 is built on top of it. AI provider (A6): free open-source models through Ollama, chosen by the product owner; see README "AI provider" for the Windows setup.
+Phases 1 to 7 are complete and merged (Phase 6 in PR #6, Phase 7 in PR #7). AI provider (A6): free open-source models through Ollama, chosen by the product owner; see README "AI provider" for the Windows setup.
 
 ## Phase 0: inspection (done)
 
@@ -308,6 +308,19 @@ Verified against local Postgres 16 with pgvector and Redis 7, using the mock AI 
 - The lesson panel shows one "From:" link for the lesson; the full page shows all cited sources plus up to two related lessons.
 - Source badges link to the lesson only after the reply finishes, so a link never moves while text streams in.
 
+## Bug fixes after local testing (2026-11-29)
+
+Reported by the product owner while running `pnpm dev` on Windows.
+
+| Report                                                                                                   | Cause                                                                                                                                                                                                                        | Fix                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-up (and other buttons) stay on the spinner when used again                                          | `cacheComponents` keeps a page's React state when you leave it, and the browser's back/forward cache does the same. A busy flag set before navigating came back still on, so the button stayed disabled                      | `usePending` (`apps/web/src/lib/use-pending.ts`) clears itself when the page is hidden or restored. Used by sign-up, sign-in, sign-out, reset and request-link forms, enrol, lesson complete, start quiz, submit quiz and new course. e2e test added |
+| The AI mentor doesn't answer                                                                             | Any Ollama problem (not running, model not pulled, slow first load) showed the same "couldn't answer" message; the reason was only in the API log                                                                            | Outside production, the failure message ends with a "Local setup" note that says what to do (`apps/api/src/ai/setup-hint.ts`, unit tested). Never includes provider output                                                                           |
+| No courses in the catalogue                                                                              | `pnpm db:seed` only adds roles and categories. The sample-course command in the README failed on a fresh copy because it built the API without the shared packages, and the sample courses were never indexed for the mentor | Root `pnpm seed:demo` builds what it needs, loads the six courses and indexes them; root `pnpm rag:index`. The empty catalogue now says "No courses yet" and, locally, how to load the samples                                                       |
+| (found in the sweep) Mentor pages logged a Next.js "uncached data outside Suspense" error in development | The mentor and mentor-settings pages loaded data without a Suspense boundary                                                                                                                                                 | Wrapped in Suspense with a skeleton, like the other pages                                                                                                                                                                                            |
+
+Results (local run): `pnpm lint`, `pnpm typecheck` pass; `pnpm test` 146 pass (API 109, contracts 37); `pnpm test:integration` 153 pass (one email-queue test failed while a `pnpm dev` worker shared the same Redis and passed when re-run alone); `pnpm test:e2e` 51 pass, 2 skipped by design, 1 failed once (the quiz "You finished the course" check on desktop, which then passed 2 of 2 runs). The mentor was checked in the browser against a stand-in Ollama server (running, stopped, and missing model), since real Ollama can't be downloaded in the build environment.
+
 ## Known issues and debt
 
 - Docker Compose not yet run (see above).
@@ -325,7 +338,9 @@ Verified against local Postgres 16 with pgvector and Redis 7, using the mock AI 
 - The catalogue e2e test timed out once under full-suite load (Phase 6 run) and passed on re-run.
 - Retrieval has no approximate vector index; add HNSW when one learner's scope passes about 100,000 chunks (A52, ADR-008).
 - Embedding a large course runs in one worker job (5-minute limit, then the index falls back to keywords only).
+- The quiz e2e test's "You finished the course" check failed once on desktop (the page refresh after submitting arrived late) and passed on re-run.
+- For a learner, `/studio` logs a Next.js development notice that it "could not validate instant navigation" (the gate hides the studio). Harmless; production is unaffected.
 
 ## Next task
 
-**Try the mentor with Ollama locally** (`ollama pull nomic-embed-text`, then `pnpm --filter @luminai/api rag:index` and `rag:eval`), then **Phase 8, task 1:** voice practice: microphone permission flow and bounded audio capture, with speech-to-text and text-to-speech adapters (free open-source options first).
+**Try the mentor with Ollama locally** (`ollama pull llama3.2` and `ollama pull nomic-embed-text`, then `pnpm seed:demo`), then **Phase 8, task 1:** voice practice: microphone permission flow and bounded audio capture, with speech-to-text and text-to-speech adapters (free open-source options first).

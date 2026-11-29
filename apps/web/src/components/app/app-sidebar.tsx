@@ -19,6 +19,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { initials, useCurrentUser } from './user-context';
+import { usePending } from '@/lib/use-pending';
 
 // Practice pages join this list in a later phase.
 const NAV = [
@@ -65,7 +66,7 @@ function NavLink({
 export function AppSidebar() {
   const user = useCurrentUser();
   const [open, setOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
+  const [signingOut, setSigningOut] = usePending();
   const panelId = useId();
   const close = () => setOpen(false);
 

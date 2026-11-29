@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SelectField, TextField } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import { usePending } from '@/lib/use-pending';
 
 /** Starts a draft with just a title and category; everything else is filled in the editor. */
 export function NewCourseButton({ categories }: { categories: Pick<Category, 'id' | 'name'>[] }) {
@@ -17,7 +18,7 @@ export function NewCourseButton({ categories }: { categories: Pick<Category, 'id
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [error, setError] = useState<string | undefined>();
   const [titleError, setTitleError] = useState<string | undefined>();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = usePending();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();

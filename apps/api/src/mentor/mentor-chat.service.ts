@@ -17,6 +17,7 @@ import {
   Prisma,
 } from '@luminai/database';
 import { AI_PROVIDER, AiProviderError, type AiProvider, type ChatTurn } from '../ai/ai-provider.js';
+import { aiSetupHint } from '../ai/setup-hint.js';
 import { AppError } from '../common/app-error.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
@@ -444,10 +445,16 @@ export class MentorChatService {
         },
       );
       if (cancelled) return; // The client has gone; nobody is listening.
+      const failure = FAILURE_MESSAGES[code] ?? FAILURE_MESSAGES[MentorErrorCode.AI_UNAVAILABLE]!;
+      // Outside production, say how to fix a local AI setup (Ollama not running, model missing).
+      const hint = aiSetupHint(
+        timedOut ? new AiProviderError('timeout', 'mentor timeout') : error,
+        this.config,
+      );
       yield {
         type: 'message.failed',
         code,
-        message: FAILURE_MESSAGES[code] ?? FAILURE_MESSAGES[MentorErrorCode.AI_UNAVAILABLE]!,
+        message: hint ? `${failure} ${hint}` : failure,
         partial: text ? toMessage(row) : null,
       };
       yield { type: 'usage.updated', usage: await usage() };

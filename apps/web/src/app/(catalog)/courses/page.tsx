@@ -52,10 +52,20 @@ async function Catalog({ searchParams }: { searchParams: SearchParams }) {
       {courses.length === 0 ? (
         <div className="flex flex-col items-center rounded-lg border border-dashed border-default bg-surface px-6 py-14 text-center">
           <SearchX aria-hidden className="size-8 text-fg-subtle" />
-          <h2 className="mt-4 text-h3 font-semibold">No courses match</h2>
+          <h2 className="mt-4 text-h3 font-semibold">
+            {filtered ? 'No courses match' : 'No courses yet'}
+          </h2>
           <p className="mt-1 max-w-sm text-support text-fg-muted">
-            Try a broader search or fewer filters. New courses are added regularly.
+            {filtered
+              ? 'Try a broader search or fewer filters. New courses are added regularly.'
+              : 'New courses are added regularly. Check back soon.'}
           </p>
+          {!filtered && process.env.NODE_ENV !== 'production' ? (
+            <p className="mt-3 max-w-md text-caption text-fg-subtle">
+              Running locally? Load the six sample courses with{' '}
+              <code className="font-mono">pnpm seed:demo</code>, then reload this page.
+            </p>
+          ) : null}
           {filtered ? (
             <Link
               href="/courses"

@@ -73,6 +73,33 @@ test('a new learner signs up, verifies, onboards and lands on the dashboard', as
   );
 });
 
+test('going back to the sign-up form leaves its button ready to use again', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/sign-up');
+  await page.getByLabel('Full name').filter({ visible: true }).fill('Back Button');
+  await page
+    .getByLabel('Email')
+    .filter({ visible: true })
+    .fill(uniqueEmail('signup-back', testInfo.project.name));
+  await page
+    .getByLabel('Password', { exact: true })
+    .filter({ visible: true })
+    .fill(STRONG_PASSWORD);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/check-email\?email=/);
+
+  // Both the browser's Back button and the "different email" link return to the form.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sign-up/);
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
+  await page.goForward();
+  await page.getByRole('link', { name: /different email/i }).click();
+  await expect(page).toHaveURL(/\/sign-up/);
+  await expect(page.getByRole('button', { name: 'Create account' })).toBeEnabled();
+});
+
 test('sign-in errors are clear and do not reveal which part was wrong', async ({
   page,
 }, testInfo) => {

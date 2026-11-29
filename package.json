@@ -21,7 +21,9 @@
     "db:migrate": "pnpm --filter @luminai/database db:migrate",
     "db:migrate:deploy": "pnpm --filter @luminai/database db:migrate:deploy",
     "db:seed": "pnpm --filter @luminai/database db:seed",
-    "db:reset": "pnpm --filter @luminai/database db:reset"
+    "db:reset": "pnpm --filter @luminai/database db:reset",
+    "seed:demo": "turbo run build --filter=@luminai/api && pnpm --filter @luminai/api seed:demo && pnpm --filter @luminai/api rag:index",
+    "rag:index": "turbo run build --filter=@luminai/api && pnpm --filter @luminai/api rag:index"
   },
   "devDependencies": {
     "prettier": "3.10.1",
