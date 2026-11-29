@@ -20,6 +20,8 @@ export function testConfig(overrides: Record<string, string> = {}) {
     EMAIL_TRANSPORT: 'memory',
     JOBS_MODE: 'inline',
     RATE_LIMIT_ENABLED: 'false',
+    // Tests never call a real model, whatever the local .env says.
+    AI_PROVIDER: 'mock',
     ...overrides,
   });
 }

@@ -1,6 +1,10 @@
 export { createPrismaClient, type CreatePrismaClientOptions } from './client.js';
 export { PrismaClient, Prisma } from './generated/prisma/client.js';
 export {
+  AiConversationContext,
+  AiMessageRole,
+  AiMessageStatus,
+  AiUsageKind,
   AssessmentFeedbackMode,
   AttemptStatus,
   CourseLevel,
@@ -10,11 +14,16 @@ export {
   LessonProgressStatus,
   LessonResourceType,
   LessonType,
+  MentorLearningStyle,
   QuestionType,
   RoleCode,
   UserStatus,
 } from './generated/prisma/enums.js';
 export type {
+  AiConversation,
+  AiMentor,
+  AiMessage,
+  AiUsageEvent,
   Assessment,
   AssessmentAttempt,
   AttemptAnswer,

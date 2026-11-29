@@ -7,9 +7,11 @@ import { LessonContent } from '@/components/content/lesson-content';
 import { LessonActions } from '@/components/learning/lesson-actions';
 import { LessonMedia } from '@/components/learning/lesson-media';
 import { LessonProgressProvider } from '@/components/learning/lesson-progress';
+import { LessonMentorPanel } from '@/components/mentor/lesson-mentor-panel';
 import { LockedStep, PlayerFrame, PlayerLoading } from '@/components/learning/player-frame';
 import { formatDuration, LESSON_TYPES } from '@/lib/course-format';
 import { getLearnerCourse, getLesson, lessonHref, stepHref } from '@/lib/learning';
+import { getConversations, getMentorProfile, getMentorUsage } from '@/lib/mentor';
 
 type Params = Promise<{ slug: string; lessonId: string }>;
 
@@ -106,11 +108,26 @@ function LessonView({ course, lesson }: { course: LearnerCourse; lesson: Learner
   );
 }
 
+/** The mentor panel's data; the lesson still opens if the mentor is unavailable. */
+async function loadMentor(lessonId: string) {
+  try {
+    const [profile, conversations, usage] = await Promise.all([
+      getMentorProfile(),
+      getConversations(lessonId),
+      getMentorUsage(),
+    ]);
+    return { profile, conversation: conversations[0] ?? null, usage };
+  } catch {
+    return null;
+  }
+}
+
 async function Player({ params }: { params: Params }) {
   const { slug, lessonId } = await params;
-  const [courseAccess, lessonAccess] = await Promise.all([
+  const [courseAccess, lessonAccess, mentor] = await Promise.all([
     getLearnerCourse(slug),
     getLesson(lessonId),
+    loadMentor(lessonId),
   ]);
   if (!courseAccess || !lessonAccess) notFound();
   if (courseAccess.state === 'not-enrolled' || lessonAccess.state === 'not-enrolled') {
@@ -131,6 +148,18 @@ async function Player({ params }: { params: Params }) {
       course={course}
       currentId={lessonId}
       place={`Module ${moduleNumber} · Lesson ${lessonNumber} of ${currentModule.lessons.length}`}
+      aside={
+        lessonAccess.state === 'open' && mentor && course.enrollment.status !== 'WITHDRAWN' ? (
+          <LessonMentorPanel
+            key={lessonId}
+            lessonId={lessonId}
+            lessonTitle={lessonAccess.lesson.title}
+            mentorName={mentor.profile.displayName}
+            initialConversation={mentor.conversation}
+            initialUsage={mentor.usage}
+          />
+        ) : null
+      }
     >
       {lessonAccess.state === 'locked' ? (
         <LockedStep course={course} kind="lesson" />

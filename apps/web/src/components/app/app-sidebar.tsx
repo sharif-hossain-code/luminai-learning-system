@@ -1,6 +1,16 @@
 'use client';
 
-import { BookOpen, Compass, LayoutGrid, LogOut, Menu, PenSquare, Settings, X } from 'lucide-react';
+import {
+  BookOpen,
+  Compass,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  PenSquare,
+  Settings,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useId, useState } from 'react';
@@ -10,11 +20,12 @@ import { apiFetch } from '@/lib/api-client';
 import { cn } from '@/lib/cn';
 import { initials, useCurrentUser } from './user-context';
 
-// Practice, mentor and assessment pages join this list in later phases.
+// Practice pages join this list in a later phase.
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { href: '/courses', label: 'Explore courses', icon: Compass },
   { href: '/learning', label: 'My learning', icon: BookOpen },
+  { href: '/mentor', label: 'AI mentor', icon: Sparkles },
 ];
 
 /** Shown to content editors and administrators only (the API enforces access). */

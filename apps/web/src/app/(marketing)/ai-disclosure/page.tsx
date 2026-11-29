@@ -6,16 +6,29 @@ export const metadata: Metadata = { title: 'AI disclosure' };
 export default function AiDisclosurePage() {
   return (
     <DraftLegalPage title="AI disclosure">
-      <p>Luminai uses AI models to power the mentor, practice feedback and some assessments.</p>
+      <p>
+        Luminai uses an AI model to power the mentor and the feedback on written quiz answers. Every
+        AI reply is labelled “AI-generated”.
+      </p>
       <h2>What the AI sees</h2>
       <p>
-        The mentor uses the lesson you are on and your learning preferences to tailor replies. It
-        does not see your password or payment details.
+        When you message the mentor, it receives your message, recent messages from the same
+        conversation, the course or lesson you picked as context, and your name, language, learning
+        goals and levels from your profile. For written answers, it receives the question, the
+        marking guide and your answer. It never sees your password, email address or payment
+        details.
+      </p>
+      <h2>Who can read your conversations</h2>
+      <p>
+        Only you. Staff can’t open mentor conversations. You can rename or delete a conversation at
+        any time, or delete them all from Settings → Mentor. We keep a count of messages (not their
+        content) to apply the daily message allowance.
       </p>
       <h2>Limits</h2>
       <p>
-        AI replies can be inaccurate. Scores from AI feedback are guidance, not formal grades,
-        unless a course says otherwise.
+        AI replies can be inaccurate. The course content is the source of truth. Scores and comments
+        from AI feedback are guidance, not formal grades, unless a course says otherwise. There is a
+        daily limit on mentor messages.
       </p>
     </DraftLegalPage>
   );

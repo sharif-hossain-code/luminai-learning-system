@@ -77,6 +77,45 @@ describe('loadConfig identity and email settings', () => {
     ).toThrow(/tests only/);
   });
 
+  it('needs an API key for a real AI provider and refuses the mock in production', () => {
+    expect(() => loadConfig({ ...validEnv, AI_PROVIDER: 'anthropic' })).toThrow(
+      /AI_API_KEY is required/,
+    );
+    expect(loadConfig({ ...validEnv, AI_PROVIDER: 'anthropic', AI_API_KEY: 'k' }).AI_EFFORT).toBe(
+      'medium',
+    );
+    // Ollama runs free open-source models and needs no key, in development or production.
+    expect(loadConfig({ ...validEnv, AI_PROVIDER: 'ollama' })).toMatchObject({
+      AI_PROVIDER: 'ollama',
+      AI_FEEDBACK_TIMEOUT_MS: 20_000,
+    });
+    expect(
+      loadConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        WEB_URL: 'https://app.example',
+        AI_PROVIDER: 'ollama',
+      }).AI_PROVIDER,
+    ).toBe('ollama');
+    expect(() =>
+      loadConfig({ ...validEnv, AI_PROVIDER: 'ollama', AI_BASE_URL: 'not a url' }),
+    ).toThrow(/AI_BASE_URL/);
+    expect(loadConfig({ ...validEnv, AI_BASE_URL: '' }).AI_BASE_URL).toBeUndefined();
+    // Empty values from .env.example mean "not set".
+    expect(() => loadConfig({ ...validEnv, AI_PROVIDER: 'anthropic', AI_API_KEY: '' })).toThrow(
+      /AI_API_KEY is required/,
+    );
+    expect(loadConfig({ ...validEnv, AI_MODEL: '' }).AI_MODEL).toBeUndefined();
+    expect(() =>
+      loadConfig({
+        ...validEnv,
+        NODE_ENV: 'production',
+        WEB_URL: 'https://app.example',
+        AI_PROVIDER: 'mock',
+      }),
+    ).toThrow(/AI_PROVIDER the mock provider is for development and tests only/);
+  });
+
   it('parses boolean flags', () => {
     expect(loadConfig({ ...validEnv, RATE_LIMIT_ENABLED: 'false' }).RATE_LIMIT_ENABLED).toBe(false);
     expect(loadConfig(validEnv).RATE_LIMIT_ENABLED).toBe(true);

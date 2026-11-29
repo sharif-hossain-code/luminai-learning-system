@@ -14,7 +14,13 @@ import {
   type StepLink,
   type SubmitAttemptRequest,
 } from '@luminai/contracts';
-import { AttemptStatus, EnrollmentStatus, Prisma } from '@luminai/database';
+import {
+  AiMessageStatus,
+  AiUsageKind,
+  AttemptStatus,
+  EnrollmentStatus,
+  Prisma,
+} from '@luminai/database';
 import { AppError } from '../common/app-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { PlacedAssessment, Step } from '../learning/journey.js';
@@ -31,7 +37,7 @@ type AttemptRow = Prisma.AssessmentAttemptGetPayload<{ include: { answers: true 
 type Tx = Prisma.TransactionClient;
 
 /** How long one writing answer may wait for feedback before it is marked unavailable. */
-const FEEDBACK_TIMEOUT_MS = 15_000;
+const FEEDBACK_TIMEOUT_MS = 20_000;
 
 const notFound = (what = 'Attempt') =>
   new AppError(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, `${what} not found.`);
@@ -478,7 +484,7 @@ export class AssessmentsService {
       });
     });
 
-    await this.writeFeedback(attemptId, assessment);
+    await this.writeFeedback(userId, attemptId, assessment);
     // A pass can finish the course: completion is recorded once, like lesson progress.
     const loaded = await this.learning.loadEnrollment(row.enrollmentId);
     await this.learning.recordActivity(loaded.enrollment.id, loaded.journey, new Date());
@@ -486,7 +492,11 @@ export class AssessmentsService {
   }
 
   /** Rubric feedback for each answered writing question, bounded and marked as AI-generated. */
-  private async writeFeedback(attemptId: string, assessment: SnapshotAssessment): Promise<void> {
+  private async writeFeedback(
+    userId: string,
+    attemptId: string,
+    assessment: SnapshotAssessment,
+  ): Promise<void> {
     const writing = assessment.questions.filter((question) => question.type === 'WRITING');
     if (!writing.length) return;
     const answers = await this.db.attemptAnswer.findMany({
@@ -497,12 +507,14 @@ export class AssessmentsService {
       const response = answer ? storedResponse(answer.response) : undefined;
       if (!answer || !response || !('text' in response) || !isAnswered(response)) continue;
       let feedback: AiFeedback;
+      const started = Date.now();
       try {
         const raw = await this.feedback.evaluate(
           { prompt: question.prompt, rubric: question.rubric, answer: response.text },
-          AbortSignal.timeout(FEEDBACK_TIMEOUT_MS),
+          AbortSignal.timeout(this.feedback.timeoutMs ?? FEEDBACK_TIMEOUT_MS),
         );
         feedback = boundFeedback(raw, question.rubric, this.feedback.name, new Date());
+        await this.logUsage(userId, AiMessageStatus.COMPLETED, started);
       } catch (error) {
         // Never surface provider details to the learner; the score is already saved.
         this.logger.warn(
@@ -510,6 +522,7 @@ export class AssessmentsService {
           'Writing feedback failed',
         );
         feedback = unavailableFeedback(this.feedback.name, new Date());
+        await this.logUsage(userId, AiMessageStatus.FAILED, started);
       }
       await this.db.attemptAnswer.update({
         where: { id: answer.id },
@@ -519,6 +532,19 @@ export class AssessmentsService {
     await this.db.assessmentAttempt.update({
       where: { id: attemptId },
       data: { evaluatedAt: new Date() },
+    });
+  }
+
+  /** Usage ledger entry for one feedback request (no content is stored). */
+  private async logUsage(userId: string, status: AiMessageStatus, started: number): Promise<void> {
+    await this.db.aiUsageEvent.create({
+      data: {
+        userId,
+        kind: AiUsageKind.WRITING_FEEDBACK,
+        provider: this.feedback.name,
+        status,
+        latencyMs: Date.now() - started,
+      },
     });
   }
 }
