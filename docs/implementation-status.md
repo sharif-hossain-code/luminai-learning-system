@@ -1,12 +1,12 @@
 # Implementation status
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 ## Current phase
 
-**Phase 6: text AI mentor. Complete, pending review.**
+**Phase 7: course retrieval (RAG). Complete, pending review.**
 
-Phases 1 to 5 are complete and merged. AI provider (A6): free open-source models through Ollama, chosen by the product owner; see README "AI provider" for the Windows setup.
+Phases 1 to 5 are complete and merged. Phase 6 (PR #6) is complete and awaiting merge; Phase 7 is built on top of it. AI provider (A6): free open-source models through Ollama, chosen by the product owner; see README "AI provider" for the Windows setup.
 
 ## Phase 0: inspection (done)
 
@@ -263,8 +263,50 @@ Verified against local Postgres 16 and Redis 7 with the mock provider. The Ollam
 ### Differences from the design
 
 - The "Practise saying it out loud" voice action is left out until the speech phase.
-- "From: The rule of three, lesson 2.1" source links under replies need course retrieval (Phase 7).
 - Settings tabs keep the app's existing underline style rather than the segmented control drawn in board 7.
+
+## Phase 7: course retrieval (RAG)
+
+Designs: the mentor chat, lesson panel and studio layouts existed; cited answers, "general guidance", source chips on mobile and the Course studio "Mentor search" panel (all states, light and dark) were drawn first in `designs/luminai-canvas/project/Retrieval.dc.html` (A48). Decisions and the benchmark are in ADR-008; pipeline, tables and routes in `docs/architecture/course-retrieval.md`.
+
+| Gate item (requirements Phase 7)         | Status | Where                                                                                                                                                  |
+| ---------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ingestion pipeline                       | Done   | Publish queues an index job (`content-index` queue, worker; inline in tests); `ContentIndexer` in `apps/api/src/rag`                                   |
+| Chunking and embeddings                  | Done   | `chunker.ts` (course overview + lesson sections at headings, 250–1,600 characters); `OllamaEmbeddings` (`nomic-embed-text`), mock hashing embeddings   |
+| pgvector schema and index for the corpus | Done   | `content_indexes`, `content_chunks` (`vector` + trigger-filled `tsvector`, GIN). Exact search scoped per index; HNSW measured and not needed yet (A52) |
+| Versioned indexing and re-indexing       | Done   | One index per version, embedding model and chunker version; republish replaces, unreachable versions pruned; `rag:index [--force]`; studio Re-index    |
+| Permission-aware retrieval               | Done   | `LearningService.retrievalScope`: enrolled, not withdrawn, effective version, unlocked lessons only; checked on every message                          |
+| Source citations in answers              | Done   | Numbered `<source>` passages in prompt `mentor-v2`; only offered numbers are kept; `sources` and `grounded` stored on each reply; badges and chips     |
+| Retrieval evaluation dataset             | Done   | `apps/api/src/rag/eval` (28 questions, 3 off-topic); `rag:eval` with your embeddings; integration test with mock embeddings                            |
+
+### Gate tests
+
+| Required test                              | Covered by (`apps/api/test/rag.integration.spec.ts` unless noted)                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Draft content can't be retrieved           | "never indexes drafts or quiz answer keys"; a never-published course can't be re-indexed (409)                                                   |
+| No access outside the learner's permission | "returns nothing from courses the learner isn't enrolled in"; locked lessons; withdrawn learners                                                 |
+| Deleted or unpublished content filtered    | "republishing replaces the old version's chunks"; archived courses stay only for learners enrolled in them; pruning                              |
+| Retrieval returns correct metadata         | "returns passages with course, module, lesson and section metadata"; mentor replies store matching sources                                       |
+| Prompt injection can't override rules      | Injected lesson text stays escaped data and invented citations ([7], [0]) are dropped; `apps/api/src/mentor/prompt.spec.ts` "retrieved passages" |
+| End to end                                 | `apps/web/e2e/mentor.spec.ts` (sources, general guidance, source link, lesson panel "From:"); `studio.spec.ts` (Mentor search Ready)             |
+
+Evaluation with mock embeddings (integration run): hybrid search found the right lesson in the top 4 for 100% of questions (MRR 0.87) and rejected 100% of off-topic questions; keyword-only search found 84% (MRR 0.69). Real embeddings are evaluated with `rag:eval` on your PC.
+
+### Test results (local run, 2026-11-29)
+
+| Suite                                              | Result                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck` | Pass                                                                                                          |
+| `pnpm test` (unit)                                 | 143 pass (API 106, contracts 37)                                                                              |
+| `pnpm test:integration`                            | 153 pass (database 10, API 143)                                                                               |
+| `pnpm test:e2e` (desktop + mobile)                 | 49 pass, 2 skipped by design, 1 failed: the known flaky password-reset test (Phase 2), which passes on re-run |
+
+Verified against local Postgres 16 with pgvector and Redis 7, using the mock AI provider and mock embeddings. A real Ollama download was blocked in the build environment, so the first run with `nomic-embed-text` happens on your PC. Screenshots (desktop and mobile, light and dark) are in the project files under `screenshots/phase-7/`.
+
+### Differences from the design
+
+- The lesson panel shows one "From:" link for the lesson; the full page shows all cited sources plus up to two related lessons.
+- Source badges link to the lesson only after the reply finishes, so a link never moves while text streams in.
 
 ## Known issues and debt
 
@@ -281,7 +323,9 @@ Verified against local Postgres 16 and Redis 7 with the mock provider. The Ollam
 - The mentor sends recent history only (20 turns); there are no conversation summaries yet.
 - Usage events record tokens and latency, but there's no cost report yet.
 - The catalogue e2e test timed out once under full-suite load (Phase 6 run) and passed on re-run.
+- Retrieval has no approximate vector index; add HNSW when one learner's scope passes about 100,000 chunks (A52, ADR-008).
+- Embedding a large course runs in one worker job (5-minute limit, then the index falls back to keywords only).
 
 ## Next task
 
-**Try the mentor with Ollama locally**, then **Phase 7, task 1:** course retrieval (RAG): ingest published lesson content, chunk and embed it, and give the mentor cited course context (Ollama embeddings keep it free).
+**Try the mentor with Ollama locally** (`ollama pull nomic-embed-text`, then `pnpm --filter @luminai/api rag:index` and `rag:eval`), then **Phase 8, task 1:** voice practice: microphone permission flow and bounded audio capture, with speech-to-text and text-to-speech adapters (free open-source options first).

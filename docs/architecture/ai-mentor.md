@@ -36,6 +36,6 @@ Access is checked on every message, not only at creation: a learner who withdraw
 
 ## Not in this phase
 
-- Course retrieval (RAG) is Phase 7. The mentor gets the current lesson's text and the course outline instead.
+- Course retrieval (RAG) arrived in Phase 7: the mentor also gets cited passages from the learner's courses. See `docs/architecture/course-retrieval.md`.
 - No conversation summaries: only recent history is sent.
 - Voice ("Practise saying it out loud") is Phase 8.

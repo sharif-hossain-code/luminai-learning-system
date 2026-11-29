@@ -77,6 +77,7 @@ import {
   updateConversationRequestSchema,
   updateMentorProfileRequestSchema,
 } from './mentor.js';
+import { contentIndexSummarySchema } from './retrieval.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** `editor` means content editors and administrators (ownership is checked per course). */
@@ -764,6 +765,26 @@ export const API_ROUTES: ApiRoute[] = [
     auth: 'editor',
     success: { status: 200, schema: dataEnvelope(z.array(courseVersionSummarySchema)) },
     errors: [401, 403, 404],
+  },
+  {
+    method: 'GET',
+    path: '/admin/courses/{courseId}/content-index',
+    operationId: 'adminCourseContentIndex',
+    summary: "The mentor's search index for the course's live version",
+    tag: 'Content',
+    auth: 'editor',
+    success: { status: 200, schema: dataEnvelope(contentIndexSummarySchema) },
+    errors: [401, 403, 404],
+  },
+  {
+    method: 'POST',
+    path: '/admin/courses/{courseId}/content-index',
+    operationId: 'adminReindexCourseContent',
+    summary: 'Rebuild the mentor search index for the live version (administrators)',
+    tag: 'Content',
+    auth: 'admin',
+    success: { status: 202, schema: dataEnvelope(contentIndexSummarySchema) },
+    errors: [401, 403, 404, 409],
   },
   {
     method: 'POST',

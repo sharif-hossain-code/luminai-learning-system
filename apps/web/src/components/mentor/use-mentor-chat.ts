@@ -86,6 +86,8 @@ export function useMentorChat({
         generatedBy: null,
         replyToId: null,
         requestId,
+        sources: [],
+        grounded: null,
         createdAt: now,
       };
       const placeholder: ChatItem = {
@@ -96,6 +98,8 @@ export function useMentorChat({
         generatedBy: 'AI',
         replyToId: null,
         requestId: null,
+        sources: [],
+        grounded: null,
         createdAt: now,
       };
       setItems((current) => {

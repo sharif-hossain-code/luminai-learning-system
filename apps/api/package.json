@@ -14,7 +14,9 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "worker:dev": "nest start --watch --entryFile worker --exec \"node --env-file-if-exists=../../.env --enable-source-maps\"",
     "worker:start": "node --enable-source-maps dist/worker.js",
-    "seed:demo": "node --env-file-if-exists=../../.env --enable-source-maps dist/scripts/seed-demo-courses.js"
+    "seed:demo": "node --env-file-if-exists=../../.env --enable-source-maps dist/scripts/seed-demo-courses.js",
+    "rag:index": "node --env-file-if-exists=../../.env --enable-source-maps dist/scripts/index-course-content.js",
+    "rag:eval": "node --env-file-if-exists=../../.env --enable-source-maps dist/scripts/rag-eval.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.7.0",

@@ -47,6 +47,14 @@ type CourseRow = Prisma.CourseGetPayload<{ select: typeof courseSelect }>;
 type EnrollmentRow = Prisma.EnrollmentGetPayload<object>;
 type VersionRow = Prisma.CourseVersionGetPayload<{ select: typeof versionSelect }>;
 
+/** One course a learner may search, and the lessons in it they can open. */
+export interface RetrievalScope {
+  courseId: string;
+  courseSlug: string;
+  versionId: string;
+  openLessonIds: string[];
+}
+
 export interface LoadedEnrollment {
   enrollment: EnrollmentRow;
   course: CourseRow;
@@ -387,6 +395,56 @@ export class LearningService {
       }
     }
     return items.slice(0, limit);
+  }
+
+  /**
+   * What course retrieval may search for this learner (Phase 7): for each course
+   * they are enrolled in (not withdrawn), the version they follow and the lessons
+   * they can open now. Locked lessons and other learners' courses never appear.
+   */
+  async retrievalScope(userId: string, courseId?: string): Promise<RetrievalScope[]> {
+    const enrollments = await this.prisma.client.enrollment.findMany({
+      where: {
+        userId,
+        status: { not: EnrollmentStatus.WITHDRAWN },
+        ...(courseId ? { courseId } : {}),
+      },
+      include: {
+        course: { select: courseSelect },
+        lessons: true,
+        attempts: { select: attemptSummarySelect },
+      },
+      orderBy: [{ lastActivityAt: 'desc' }, { id: 'asc' }],
+      take: 50,
+    });
+    if (!enrollments.length) return [];
+    const versions = new Map(
+      (
+        await this.prisma.client.courseVersion.findMany({
+          where: { id: { in: enrollments.map((e) => effectiveVersionId(e.course, e)) } },
+          select: versionSelect,
+        })
+      ).map((version) => [version.id, version]),
+    );
+    return enrollments.flatMap(({ course, lessons, attempts, ...enrollment }) => {
+      const version = versions.get(effectiveVersionId(course, enrollment));
+      if (!version) return [];
+      const snapshot = courseSnapshotSchema.parse(version.snapshot);
+      const journey = buildJourney(
+        snapshot,
+        lessons,
+        enrollment.lastLessonId,
+        summariseAttempts(attempts),
+      );
+      return [
+        {
+          courseId: course.id,
+          courseSlug: course.slug,
+          versionId: version.id,
+          openLessonIds: journey.lessons.filter((l) => !l.locked).map((l) => l.lesson.id),
+        },
+      ];
+    });
   }
 
   // ---------- Progress ----------

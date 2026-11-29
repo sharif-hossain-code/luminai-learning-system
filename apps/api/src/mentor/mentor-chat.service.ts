@@ -1,7 +1,10 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  citedRefs,
   ErrorCode,
   MentorErrorCode,
+  sourceLabel,
+  type MessageSource,
   preferencesSchema,
   type MentorStreamEvent,
   type SendMessageRequest,
@@ -19,6 +22,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.schema.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { LearningService } from '../learning/learning.service.js';
+import { RetrievalService } from '../rag/retrieval.service.js';
 import { MentorService, QUOTA_WINDOW_MS, usageFrom } from './mentor.service.js';
 import {
   DEFAULT_TITLE,
@@ -32,6 +36,7 @@ import {
   buildSystemPrompt,
   type LearnerFacts,
   type PromptContext,
+  type PromptRetrieval,
 } from './prompt.js';
 
 /** Thrown when the rolling 24-hour allowance is used; the controller adds Retry-After. */
@@ -74,6 +79,12 @@ export interface PreparedTurn {
   usageEventId: string | null;
   system: string;
   history: ChatTurn[];
+  /** Course sources offered to the model, numbered as cited (Phase 7). */
+  sources: MessageSource[];
+  /** True when course retrieval searched something (so "nothing relevant" means something). */
+  searched: boolean;
+  /** Lesson conversations always have their lesson as source 1. */
+  hasLessonSource: boolean;
 }
 
 /**
@@ -93,6 +104,7 @@ export class MentorChatService {
     private readonly prisma: PrismaService,
     private readonly mentor: MentorService,
     private readonly learning: LearningService,
+    private readonly retrieval: RetrievalService,
     @Inject(AI_PROVIDER) private readonly provider: AiProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -119,14 +131,120 @@ export class MentorChatService {
 
     const stored = await this.storeTurn(userId, conversation, body, now);
     if (stored.replay) {
-      return { userId, conversation, ...stored, system: '', history: [] };
+      return {
+        userId,
+        conversation,
+        ...stored,
+        system: '',
+        history: [],
+        sources: [],
+        searched: false,
+        hasLessonSource: false,
+      };
     }
 
+    const sourced = await this.retrieve(userId, conversation, context, body.content);
     const [system, history] = await Promise.all([
-      this.systemPrompt(userId, context),
+      this.systemPrompt(userId, context, sourced),
       this.history(conversationId, stored.userMessage),
     ]);
-    return { userId, conversation, ...stored, system, history };
+    return { userId, conversation, ...stored, system, history, ...sourced.turn };
+  }
+
+  /**
+   * Course passages for this message, from courses the learner can open now
+   * (re-checked on every message). Course and lesson conversations search their
+   * course; general ones search every course the learner is enrolled in.
+   */
+  private async retrieve(
+    userId: string,
+    conversation: ConversationRow,
+    context: PromptContext,
+    question: string,
+  ): Promise<{
+    turn: Pick<PreparedTurn, 'sources' | 'searched' | 'hasLessonSource'>;
+    retrieval: PromptRetrieval;
+    lessonRef: number | null;
+  }> {
+    const sources: MessageSource[] = [];
+    const prompt: PromptRetrieval['passages'] = [];
+    let lessonRef: number | null = null;
+    if (context.type === 'LESSON') {
+      const { lesson } = context;
+      lessonRef = 1;
+      sources.push({
+        ref: 1,
+        courseId: lesson.course.id,
+        courseSlug: lesson.course.slug,
+        courseTitle: lesson.course.title,
+        lessonId: lesson.id,
+        lessonTitle: lesson.title,
+        moduleNumber: lesson.module.number,
+        lessonNumber: lesson.lessonNumber,
+        section: null,
+        cited: false,
+      });
+    }
+    let searched = false;
+    try {
+      const result = await this.retrieval.search(userId, question, {
+        ...(context.type !== 'GENERAL' && conversation.courseId
+          ? { courseId: conversation.courseId }
+          : {}),
+        ...(context.type === 'LESSON' ? { excludeLessonId: context.lesson.id } : {}),
+      });
+      searched = result.searched;
+      for (const passage of result.passages) {
+        const source: MessageSource = {
+          ref: sources.length + 1,
+          courseId: passage.courseId,
+          courseSlug: passage.courseSlug,
+          courseTitle: passage.courseTitle,
+          lessonId: passage.lessonId,
+          lessonTitle: passage.lessonTitle,
+          moduleNumber: passage.moduleNumber,
+          lessonNumber: passage.lessonNumber,
+          section: passage.section,
+          cited: false,
+        };
+        sources.push(source);
+        prompt.push({
+          ref: source.ref,
+          label: sourceLabel(source),
+          courseTitle: passage.courseTitle,
+          section: passage.section,
+          text: passage.content,
+        });
+      }
+    } catch (error) {
+      // Retrieval never blocks a reply: the mentor answers without passages.
+      this.logger.warn(
+        { conversationId: conversation.id },
+        `Course retrieval failed: ${error instanceof Error ? error.name : 'error'}`,
+      );
+    }
+    return {
+      turn: { sources, searched, hasLessonSource: lessonRef !== null },
+      retrieval: { searched, passages: prompt },
+      lessonRef,
+    };
+  }
+
+  /** Marks the sources the reply cites, and whether course material backed it. */
+  private citations(turn: PreparedTurn, text: string) {
+    const cited = new Set(
+      citedRefs(
+        text,
+        turn.sources.map((source) => source.ref),
+      ),
+    );
+    const sources = turn.sources.map((source) => ({ ...source, cited: cited.has(source.ref) }));
+    const grounded = cited.size
+      ? true
+      : turn.searched && !turn.hasLessonSource && turn.sources.length === 0
+        ? false
+        : null;
+    return { sources: sources as unknown as Prisma.InputJsonValue, grounded };
   }
 
   private async storeTurn(
@@ -287,6 +405,7 @@ export class MentorChatService {
       if (!text.trim()) throw new AiProviderError('unavailable', 'empty reply');
 
       const done = await this.finish(turn, AiMessageStatus.COMPLETED, {
+        ...this.citations(turn, text),
         content: text,
         inputTokens,
         outputTokens,
@@ -316,6 +435,7 @@ export class MentorChatService {
         turn,
         cancelled ? AiMessageStatus.CANCELLED : AiMessageStatus.FAILED,
         {
+          ...this.citations(turn, text),
           content: text,
           inputTokens,
           outputTokens,
@@ -343,6 +463,8 @@ export class MentorChatService {
       outputTokens: number | null;
       latencyMs: number;
       errorCode: string | null;
+      sources: Prisma.InputJsonValue;
+      grounded: boolean | null;
     },
   ): Promise<MessageRow> {
     const completedAt = new Date();
@@ -398,7 +520,11 @@ export class MentorChatService {
     return { type: 'GENERAL' };
   }
 
-  private async systemPrompt(userId: string, context: PromptContext): Promise<string> {
+  private async systemPrompt(
+    userId: string,
+    context: PromptContext,
+    sourced: { retrieval: PromptRetrieval; lessonRef: number | null },
+  ): Promise<string> {
     const [mentor, profile] = await Promise.all([
       this.db.aiMentor.findUnique({ where: { userId } }),
       this.db.userProfile.findUnique({ where: { userId } }),
@@ -421,6 +547,8 @@ export class MentorChatService {
       style: mentor?.learningStyle ?? 'BALANCED',
       learner,
       context,
+      lessonRef: sourced.lessonRef,
+      retrieval: sourced.retrieval,
     });
   }
 

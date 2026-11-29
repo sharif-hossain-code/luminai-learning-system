@@ -59,6 +59,9 @@ export class MockAiProvider implements AiProvider {
 
   private reply(input: ChatInput, question: string): string {
     const lesson = /<lesson_title>([^<]{1,200})<\/lesson_title>/.exec(input.system)?.[1];
+    const lessonRef = /<lesson_text source="(\d+)">/.exec(input.system)?.[1];
+    const passage = /<source id="(\d+)" title="([^"]{1,200})"/.exec(input.system);
+    const nothingFound = input.system.includes('<retrieved_passages>none');
     const quoted = question
       .replace(/\[\[mock:[a-z-]+\]\]/g, '')
       .trim()
@@ -67,6 +70,14 @@ export class MockAiProvider implements AiProvider {
       'This is a practice reply from the built-in mentor, because no AI provider is connected yet.',
       lesson ? `You're asking about "${lesson}".` : '',
       `You asked: "${quoted}".`,
+      // Cites like a real model would, so sources and citations can be tested.
+      lesson && lessonRef
+        ? `This lesson covers it [${lessonRef}].`
+        : passage
+          ? `Your course covers this in "${passage[2]}" [${passage[1]}].`
+          : nothingFound
+            ? "Your course doesn't cover this, so this is general guidance."
+            : '',
       'Once an AI provider is set up, your mentor will answer here using your courses as context.',
     ]
       .filter(Boolean)

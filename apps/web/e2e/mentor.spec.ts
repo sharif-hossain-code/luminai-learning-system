@@ -95,6 +95,10 @@ test('the lesson panel answers with the lesson as context and opens on the mento
   await expect(panel.getByText(/Stuck on something in “Know your walk-away point”/)).toBeVisible();
   await panel.getByRole('button', { name: 'Quiz me' }).click();
   await expect(panel.getByRole('log')).toContainText('Know your walk-away point');
+  // The reply cites the lesson it came from.
+  await expect(
+    panel.getByRole('link', { name: 'From: Know your walk-away point, lesson 1.1' }),
+  ).toBeVisible();
 
   // The same conversation resumes on the next visit and opens on the full page.
   await page.reload();
@@ -108,5 +112,36 @@ test('the lesson panel answers with the lesson as context and opens on the mento
   await expect(page).toHaveURL(/\/mentor\/[0-9a-f-]{36}$/);
   await expect(
     page.getByText(/Context: Negotiation basics · Know your walk-away point/),
+  ).toBeVisible();
+});
+
+test('the mentor answers from enrolled courses with sources, and says when they have nothing', async ({
+  page,
+}, testInfo) => {
+  await newLearner(page, 'mentor-rag', testInfo.project.name);
+  await page.goto('/courses/public-speaking-essentials');
+  await page.getByRole('button', { name: 'Enrol and start' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Start with one message', level: 1 }),
+  ).toBeVisible();
+
+  await page.goto('/mentor/new');
+  const box = page.getByLabel('Message the mentor');
+  await box.fill('Why should my talk have only one message?');
+  await box.press('Enter');
+  const log = page.getByRole('log', { name: 'Conversation' });
+  const source = log.getByRole('link', { name: 'Source 1: Lesson 1.1 · Start with one message' });
+  // The inline badge and the source chip both open the lesson.
+  await expect(source.first()).toBeVisible();
+  await expect(log.getByText('Sources', { exact: true })).toBeVisible();
+
+  await box.fill('How do I bake sourdough bread?');
+  await box.press('Enter');
+  await expect(log.getByText('General guidance · not from your courses')).toBeVisible();
+
+  await source.last().click();
+  await expect(page).toHaveURL(/\/learn\/public-speaking-essentials\/[0-9a-f-]{36}$/);
+  await expect(
+    page.getByRole('heading', { name: 'Start with one message', level: 1 }),
   ).toBeVisible();
 });

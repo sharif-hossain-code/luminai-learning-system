@@ -77,6 +77,30 @@ export const envSchema = z
     MENTOR_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(60_000),
     /** Time allowed for AI feedback on each written answer, inside the submit request. */
     AI_FEEDBACK_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(20_000),
+
+    // --- Course retrieval (Phase 7, ADR-008) ---
+    /**
+     * Who embeds course text and questions. Defaults to the AI provider when it can
+     * (ollama, mock); "none" uses full-text search only (e.g. with anthropic).
+     */
+    AI_EMBEDDING_PROVIDER: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['ollama', 'mock', 'none']).optional(),
+    ),
+    /** Embedding model for Ollama (pull it with `ollama pull <model>`). */
+    AI_EMBEDDING_MODEL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().max(100).optional(),
+    ),
+    /** Course passages given to the mentor per reply. */
+    RAG_TOP_K: z.coerce.number().int().min(1).max(10).default(4),
+    /** Lowest cosine similarity that counts as relevant; the embedding provider has a default. */
+    RAG_MIN_SIMILARITY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().min(0).max(1).optional(),
+    ),
+    /** Time allowed to embed a question before falling back to full-text search. */
+    RAG_QUERY_TIMEOUT_MS: z.coerce.number().int().min(200).max(60_000).default(8_000),
   })
   .superRefine((env, ctx) => {
     if (env.EMAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {
@@ -101,6 +125,13 @@ export const envSchema = z
         code: 'custom',
         path: ['AI_API_KEY'],
         message: `is required when AI_PROVIDER=${env.AI_PROVIDER}`,
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.AI_EMBEDDING_PROVIDER === 'mock') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_EMBEDDING_PROVIDER'],
+        message: 'the mock embeddings are for development and tests only',
       });
     }
     if (env.NODE_ENV === 'production' && env.AI_PROVIDER === 'mock') {

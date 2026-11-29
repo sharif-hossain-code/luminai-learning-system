@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import {
   ErrorCode,
   slugify,
@@ -14,6 +14,7 @@ import { AuditService, type AuditAction } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { AuthContext } from '../identity/auth-context.js';
+import { ContentIndexQueue } from '../rag/content-index.queue.js';
 import {
   BY_POSITION,
   buildSnapshot,
@@ -65,6 +66,8 @@ export class CourseAuthoringService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    /** Indexing for the mentor's course retrieval (absent in scripts that index separately). */
+    @Optional() private readonly contentIndex?: ContentIndexQueue,
   ) {}
 
   private get db() {
@@ -386,7 +389,7 @@ export class CourseAuthoringService {
   /** Freezes the working copy into version N+1 and makes it live. Administrators only. */
   async publish(actor: Actor, courseId: string): Promise<AdminCourse> {
     if (!isAdmin(actor)) throw forbidden('Only administrators can publish courses.');
-    await this.db.$transaction(async (tx) => {
+    const versionId = await this.db.$transaction(async (tx) => {
       // Serialise publishes of the same course so version numbers never collide.
       await tx.$queryRaw`SELECT id FROM courses WHERE id = ${courseId}::uuid FOR UPDATE`;
       const tree = await this.loadTree(tx, courseId);
@@ -438,7 +441,10 @@ export class CourseAuthoringService {
         version: versionNumber,
         draftRevision: tree.draftRevision,
       });
+      return version.id;
     });
+    // After commit: only published snapshots are ever indexed.
+    await this.contentIndex?.version(versionId);
     return this.view(actor, courseId);
   }
 
@@ -459,6 +465,8 @@ export class CourseAuthoringService {
       });
       await this.record(tx, actor, 'course.archived', courseId);
     });
+    // Enrolled learners keep the version they follow: make sure it stays searchable.
+    await this.contentIndex?.ensureAll();
     return this.view(actor, courseId);
   }
 
